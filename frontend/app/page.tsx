@@ -4,21 +4,10 @@ import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Volume2, VolumeX } from 'lucide-react'
+import { archiveTicker } from '@/lib/data/archive-ticker'
 
-const TICKER = [
-  ['NIFTY 50',     '22,475.10', '+1.24'],
-  ['SENSEX',       '73,212.45', '-0.41'],
-  ['BANKNIFTY',    '47,890.65', '+0.83'],
-  ['BTC/USD',      '67,341.20', '+2.18'],
-  ['USD/INR',      '83.42',     '-0.12'],
-  ['GOLD',         '2,032.50',  '+0.34'],
-  ['NASDAQ',       '16,802.31', '+1.55'],
-  ['DOW JONES',    '38,654.78', '-0.22'],
-  ['S&P 500',      '5,123.69',  '+0.91'],
-  ['VIX',          '14.23',     '-3.21'],
-  ['BRENT CRUDE',  '83.45',     '+1.08'],
-  ['ETH/USD',      '3,421.55',  '+1.72'],
-] as const
+// Real closes from the archive (lib/data/archive-ticker.ts), not invented live prices.
+const TICKER = archiveTicker().map(t => [t.label, t.value, t.pct] as const)
 
 export default function SplashPage() {
   const router = useRouter()
@@ -175,7 +164,7 @@ export default function SplashPage() {
                 letterSpacing: '0.24em', color: '#dc2626',
                 textTransform: 'uppercase',
               }}>
-                Live
+                Now
               </span>
             </span>
 
@@ -263,7 +252,7 @@ export default function SplashPage() {
             textTransform: 'uppercase',
             clipPath: 'polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%)',
           }}>
-            ▲▼ Markets
+            ▲▼ Archive
           </div>
 
           {/* Scrolling track — duplicated for seamless loop */}

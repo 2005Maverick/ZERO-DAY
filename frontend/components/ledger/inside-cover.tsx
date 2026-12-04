@@ -1,6 +1,8 @@
 'use client'
 
 import { useUser } from '@/lib/contexts/user-context'
+import { useProgress } from '@/lib/progress/use-progress'
+import { LEDGER_CASES } from '@/lib/data/ledger-cases'
 
 interface InsideCoverProps {
   /** Optional: jump to a specific case (e.g., user's last-read or recommended next) */
@@ -9,17 +11,22 @@ interface InsideCoverProps {
 
 export function InsideCover({ onContinue }: InsideCoverProps = {}) {
   const { user } = useUser()
-  const firstName = user?.firstName || 'Trader'
+  const progress = useProgress()
+  const firstName = progress.settings.displayName || user?.firstName || 'Trader'
   const tier = (user?.stats?.knowledgeLevel || 'Strategist').toUpperCase()
 
-  // v1 mock stats — replace with real data later
+  // Real numbers from the progress record (lib/progress). They used to be hard-coded mocks.
+  const { stats: st, level, streak, data } = progress
+  const readable = LEDGER_CASES.filter(c => c.status !== 'coming-soon' && c.status !== 'locked').length
+  const signed = (n: number) => `${n > 0 ? '+' : ''}${n}%`
   const stats = [
-    { label: 'TIER',       value: tier },
-    { label: 'LEVEL',      value: '7' },
-    { label: 'BALANCE',    value: '₹47,820' },
-    { label: 'STREAK',     value: '07 DAYS' },
-    { label: 'WIN RATE',   value: '78.2%' },
-    { label: 'CASES READ', value: '24 / 247' },
+    { label: 'TIER',        value: tier },
+    { label: 'LEVEL',       value: String(level.level) },
+    { label: 'SESSIONS',    value: String(st.sessions) },
+    { label: 'NET RETURN',  value: st.sessions ? signed(st.totalReturnPct) : '—' },
+    { label: 'STREAK',      value: `${String(streak).padStart(2, '0')} DAY${streak === 1 ? '' : 'S'}` },
+    { label: 'PROFITABLE',  value: st.profitableSessionPct === null ? '—' : `${st.profitableSessionPct}%` },
+    { label: 'CASES READ',  value: `${data.casesRead.length} / ${readable}` },
   ]
 
   return (

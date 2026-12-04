@@ -1,19 +1,26 @@
 'use client'
 
-const TICKER_ITEMS = [
-  'Market Chronicle',
-  'Vol XII',
-  'Nifty 22,475 ↑',
-  "Today's Brief: Covid Day Zero",
-  'New case opens Thursday',
-  'Brexit Night reaches 1,200 reads',
-  'Sensex 73,212 ↓',
-  'Operator P. completes Lehman Collapse',
-  'BTC/USD 67,341 ↑',
-  'Volume IV unlocks at Tier 4',
-]
+import { useProgress } from '@/lib/progress/use-progress'
+import { archiveTicker } from '@/lib/data/archive-ticker'
+import { SCENARIOS } from '@/lib/engine/scenarios'
+
+// Real items only: the player's own progress, today's challenge and real index
+// closes from the archive. It used to scroll invented prices and invented players.
+function useTickerItems(): string[] {
+  const { streak, challenge, stats } = useProgress()
+  const archive = archiveTicker().map(t => `${t.label} ${t.value} ${t.positive ? '↑' : '↓'} ${t.pct}%`)
+  return [
+    'Market Chronicle',
+    challenge ? `Today's challenge: ${challenge.title}${challenge.done ? ' ✓' : ''}` : "Today's challenge",
+    `Your streak: ${streak} day${streak === 1 ? '' : 's'}`,
+    `Sessions played: ${stats.sessions}`,
+    ...Object.values(SCENARIOS).map(s => `Playable: ${s.title} · ${s.dateLabel}`),
+    ...archive,
+  ]
+}
 
 export function MarketChronicleTicker() {
+  const TICKER_ITEMS = useTickerItems()
   return (
     <div style={{
       position: 'sticky',

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
 
 import { LEDGER_CASES, getCase } from '@/lib/data/ledger-cases'
+import { useProgress } from '@/lib/progress/use-progress'
 import { useUser } from '@/lib/contexts/user-context'
 
 import { LedgerHud } from '@/components/ledger/ledger-hud'
@@ -71,6 +72,14 @@ function LedgerInner() {
       .slice(0, 10)
   }, [currentCase.volume])
   const shelfLabel = VOLUME_LABEL[currentCase.volume] ?? 'Left Sidebar'
+
+  // A case counts as read after 4 seconds on its spread (not for locked or unbuilt cases).
+  const { markCaseRead } = useProgress()
+  useEffect(() => {
+    if (currentCase.status === 'locked' || currentCase.status === 'coming-soon') return
+    const t = setTimeout(() => markCaseRead(currentCase.id), 4000)
+    return () => clearTimeout(t)
+  }, [currentCase.id, currentCase.status, markCaseRead])
 
   const goToCase = (n: number) => {
     const clamped = Math.max(1, Math.min(LEDGER_CASES.length, n))

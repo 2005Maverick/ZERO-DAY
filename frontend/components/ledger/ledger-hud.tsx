@@ -1,5 +1,6 @@
 'use client'
 
+import { useProgress } from '@/lib/progress/use-progress'
 import { useEffect, useState } from 'react'
 import { useUser } from '@/lib/contexts/user-context'
 
@@ -27,7 +28,8 @@ export function LedgerHud({ totalCases, currentCase }: LedgerHudProps) {
 
   const firstName = user?.firstName || 'Trader'
   const tier = user?.stats?.knowledgeLevel || 'Strategist'
-  const balance = '47,820' // TODO: pull from real wallet later
+  const { stats: st, level } = useProgress()
+  const summary = st.sessions ? `Lv ${level.level} · ${st.sessions} session${st.sessions === 1 ? '' : 's'}` : `Lv ${level.level} · no sessions yet`
 
   return (
     <header style={{
@@ -116,7 +118,7 @@ export function LedgerHud({ totalCases, currentCase }: LedgerHudProps) {
           color: '#DC2626',
           textTransform: 'uppercase',
         }}>
-          Live Feed
+          Your Ledger
         </span>
         <span style={{ width: '1px', height: '12px', background: 'rgba(220,38,38,0.3)' }} />
         <span style={{
@@ -174,7 +176,7 @@ export function LedgerHud({ totalCases, currentCase }: LedgerHudProps) {
               color: '#DC2626',
               fontWeight: 600,
               textTransform: 'uppercase',
-            }}>{tier} · ₹{balance}</span>
+            }}>{tier} · {summary}</span>
           </div>
         </div>
       </div>
