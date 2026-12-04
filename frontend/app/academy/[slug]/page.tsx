@@ -67,7 +67,7 @@ export default function PlaylistDetailPage({ params }: { params: Promise<{ slug:
           marginBottom: '16px',
           position: 'relative',
         }}>
-          <BookOpen size={10}/> {playlist.difficulty} · {playlist.videoCount} Videos
+          <BookOpen size={10}/> {playlist.difficulty} · {playlist.source}
         </div>
 
         <h1 style={{

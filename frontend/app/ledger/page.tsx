@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 
 import { LEDGER_CASES, getCase } from '@/lib/data/ledger-cases'
 import { useProgress } from '@/lib/progress/use-progress'
+import { SCENARIOS } from '@/lib/engine/scenarios'
 import { useUser } from '@/lib/contexts/user-context'
 
 import { LedgerHud } from '@/components/ledger/ledger-hud'
@@ -93,7 +94,8 @@ function LedgerInner() {
   const finishBriefing = (): void => {
     const sim = briefingFor
     setBriefingFor(null)
-    if (sim) router.push(`/sim/${sim.id}/prep`)
+    if (!sim?.scenarioId) return
+    router.push(SCENARIOS[sim.scenarioId]?.hasPrepRoom ? `/sim/${sim.scenarioId}/prep` : `/sim/${sim.scenarioId}/live`)
   }
 
   const renderCurrentCase = (c: Case) => {

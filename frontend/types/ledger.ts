@@ -43,6 +43,9 @@ export interface LectureCase extends BaseCase {
   durationMin: number
   takeaways: string[]
   glossary?: { term: string; def: string }[]
+  summary?: string
+  bodyMd?: string
+  check?: { question: string; options: string[]; answer: number; why: string }
 }
 
 export interface SimulationCase extends BaseCase {
@@ -54,6 +57,10 @@ export interface SimulationCase extends BaseCase {
   body?: string                // optional longer description
   clippingHeadline: string     // the pasted-newspaper-headline on the left page
   operativeTags: string[]      // tags shown as cream string-tied labels
+  /** the playable scenario this case opens; absent = not playable */
+  scenarioId?: string
+  /** why a locked case can't be played (honest, from the scenario registry) */
+  unavailableReason?: string
 }
 
 export interface DrillCase extends BaseCase {
@@ -62,12 +69,17 @@ export interface DrillCase extends BaseCase {
   mechanic: string
   bestScore?: number
   timesPlayed?: number
+  /** the Academy mini-game this drill plays (lib/academy/games) */
+  gameSlug?: string
 }
 
 export interface AnalysisCase extends BaseCase {
   type: 'analysis'
   pattern: string
   bodyMd: string
+  summary?: string
+  howToSpot?: string[]
+  failureMode?: string
 }
 
 export interface ProfileCase extends BaseCase {
@@ -77,6 +89,8 @@ export interface ProfileCase extends BaseCase {
   pullQuote: string
   bodyMd: string
   threeLessons?: string[]
+  quoteSource?: string
+  quoteConfidence?: 'verified' | 'widely-attributed'
 }
 
 export interface AchievementCase extends BaseCase {

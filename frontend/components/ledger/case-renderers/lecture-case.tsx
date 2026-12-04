@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { LectureCase } from '@/types/ledger'
 import { WaxSealButton } from '../wax-seal-button'
+import { LessonReader } from '../lesson-reader'
 import { academyLinkFor } from '@/lib/ledger-academy-map'
 import { getGame } from '@/lib/academy/games'
 import { MiniGameEngine } from '@/components/academy/mini-game-engine'
@@ -264,6 +265,8 @@ export function LectureCaseRenderer({ ledgerCase, onComplete }: Props) {
             </div>
           ))}
         </div>
+
+        <LessonReader lecture={ledgerCase} />
 
         {/* Challenge preview card */}
         {game && (

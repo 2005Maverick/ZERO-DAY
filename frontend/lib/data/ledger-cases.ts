@@ -1,11 +1,17 @@
-import type { Case, Volume } from '@/types/ledger'
+import type { Case, Volume, SimulationCase } from '@/types/ledger'
+import { LECTURE_CONTENT, PATTERN_CONTENT, PROFILE_CONTENT } from './ledger-content'
+import { GAMES } from '@/lib/academy/games'
+import { PLAYLISTS } from '@/lib/academy/playlists'
+import { SCENARIOS, OUT_OF_SCOPE } from '@/lib/engine/scenarios'
+import { ACHIEVEMENTS } from '@/lib/progress/goals'
 
 // ============================================================================
 // THE LEDGER — Master Content Array
 // ============================================================================
-// Every case the user can open lives here. v1 ships with case 035 (LEH-08)
-// fully populated to match the reference image; everything else is stubbed
-// with real metadata but `coming-soon` / `locked` status.
+// Every case the user can open lives here. 2026-12-04 (Claude): the stubs are
+// filled — lectures, patterns and profiles from ledger-content.ts, drills are
+// the real Academy mini-games, simulations open the playable scenarios (the rest
+// say why they can't be played), achievements are the real ones (lib/progress).
 // ============================================================================
 
 export const VOLUMES: Volume[] = [
@@ -45,21 +51,20 @@ const VOL_I_TITLES = [
   'Putting It Together',                   // 24
 ]
 
-const volILectures: Case[] = VOL_I_TITLES.map((title, i) => ({
-  id: `V${(i + 1).toString().padStart(3, '0')}`,
-  number: i + 1,
-  volume: 'I',
-  type: 'lecture',
-  title,
-  status: 'coming-soon',
-  videoId: null,
-  durationMin: 5 + Math.floor(Math.random() * 5),
-  takeaways: [
-    'The core idea you should walk away with.',
-    'Why this matters in a real trading session.',
-    'One concrete example to remember.',
-  ],
-}))
+const words = (md: string) => md.split(/\s+/).filter(Boolean).length
+const volILectures: Case[] = VOL_I_TITLES.map((title, i) => {
+  const id = `V${(i + 1).toString().padStart(3, '0')}`
+  const c = LECTURE_CONTENT[id]
+  return {
+    id, number: i + 1, volume: 'I', type: 'lecture', title,
+    status: c ? 'unread' : 'coming-soon',
+    videoId: null,
+    durationMin: c ? Math.max(2, Math.ceil(words(c.bodyMd) / 150)) : 5,
+    takeaways: c ? [...c.takeaways] : [],
+    glossary: c?.glossary, summary: c?.summary, bodyMd: c?.bodyMd,
+    check: c ? { ...c.check, options: [...c.check.options] } : undefined,
+  }
+})
 
 // ─── Volume II — 10 Drill Cases ──────────────────────────────
 const VOL_II_DRILLS = [
@@ -75,15 +80,19 @@ const VOL_II_DRILLS = [
   { title: 'The Earnings Whisper', concept: 'Expectations',              mechanic: 'Pre-earnings. Predict beat / miss / inline + reaction.' },
 ]
 
-const volIIDrills: Case[] = VOL_II_DRILLS.map((d, i) => ({
+// The drills ARE the Academy's ten mini-games (the old drill list described games
+// that were never built, e.g. "Sector Web"). VOL_II_DRILLS is kept for reference only.
+void VOL_II_DRILLS
+const volIIDrills: Case[] = Object.entries(GAMES).map(([slug, g], i) => ({
   id: `D${(i + 1).toString().padStart(3, '0')}`,
   number: 25 + i,
   volume: 'II',
   type: 'drill',
-  title: d.title,
-  status: 'coming-soon',
-  concept: d.concept,
-  mechanic: d.mechanic,
+  title: g.title,
+  status: 'unread',
+  concept: PLAYLISTS.find(p => p.slug === slug)?.title ?? slug,
+  mechanic: g.tagline,
+  gameSlug: slug,
 }))
 
 // ─── Volume III — Simulation Cases (COV-20 is THE HERO — first build target) ──
@@ -219,25 +228,30 @@ const volIIISimulations: Case[] = [
     operativeTags: ['HISTORIC CRASH', 'PORTFOLIO INSURANCE', 'PANIC', '★★★★★ DIFFICULTY'],
     tags: ['crash', '1987'],
   },
-  // Stub fillers for remaining Vol III slots
-  ...Array.from({ length: 12 }, (_, i): Case => ({
-    id: `SIM-${43 + i}`,
-    number: 43 + i,
-    volume: 'III',
-    type: 'simulation',
-    title: 'Future Case',
-    status: 'locked',
-    date: 'TBD',
-    difficulty: 3,
-    durationMin: 8,
-    reward: { xp: 300, rules: 2 },
-    hookLine: 'A historical day. Coming soon.',
-    clippingHeadline: 'THE ARCHIVE CONTINUES TO GROW.',
-    operativeTags: ['LOCKED', '★★★ DIFFICULTY'],
-  })),
 ]
 
-// ─── Volume IV — Pattern Analysis (5 stubs) ─────────────────
+// Case ids that name a registered scenario differently.
+const SCENARIO_ALIAS: Record<string, string> = { 'BRX-16': 'BREXIT-16' }
+const OUT_OF_SCOPE_BY_CASE: Record<string, string> = { 'LEH-08': 'lehman-2008', 'FLC-10': 'flash-crash-2010', 'BRX-16': 'brexit-2016' }
+
+function withPlayability(c: Case): Case {
+  if (c.type !== 'simulation') return c
+  const scenarioId = SCENARIOS[c.id] ? c.id : SCENARIO_ALIAS[c.id] && SCENARIOS[SCENARIO_ALIAS[c.id]] ? SCENARIO_ALIAS[c.id] : undefined
+  if (scenarioId) return { ...c, status: c.status === 'completed' ? 'completed' : 'unread', scenarioId }
+  const oos = OUT_OF_SCOPE.find(o => o.id === OUT_OF_SCOPE_BY_CASE[c.id])
+  return { ...c, status: 'locked', unavailableReason: oos?.reason ?? 'Not playable yet: no free daily price data has been added for this day.' }
+}
+
+const caseIds = new Set(volIIISimulations.map(c => SCENARIO_ALIAS[c.id] ?? c.id))
+const extraSimulations: Case[] = Object.entries(SCENARIOS).filter(([id]) => !caseIds.has(id)).map(([id, sc], i): SimulationCase => ({
+  id, number: 35 + volIIISimulations.length + i, volume: 'III', type: 'simulation', title: sc.title, status: 'unread',
+  date: sc.dateLabel.toUpperCase(), difficulty: Math.min(5, Math.max(1, sc.difficulty)) as SimulationCase['difficulty'], durationMin: 8,
+  reward: { xp: 100 + 50 * sc.difficulty, rules: 2 }, hookLine: sc.subtitle, clippingHeadline: sc.title.toUpperCase(),
+  operativeTags: [sc.market.exchange, `${'★'.repeat(sc.difficulty)} DIFFICULTY`], scenarioId: id, body: sc.briefing,
+}))
+const volIIIAll: Case[] = [...volIIISimulations.map(withPlayability), ...extraSimulations]
+
+// ─── Volume IV — Pattern Analysis ───────────────────────────
 const VOL_IV_PATTERNS = [
   'Head and Shoulders',
   'Double Top / Double Bottom',
@@ -251,9 +265,12 @@ const volIVAnalysis: Case[] = VOL_IV_PATTERNS.map((pattern, i) => ({
   volume: 'IV',
   type: 'analysis',
   title: pattern,
-  status: 'locked',
+  status: PATTERN_CONTENT[`PAT-${(i + 1).toString().padStart(3, '0')}`] ? 'unread' : 'coming-soon',
   pattern,
-  bodyMd: 'Pattern analysis content forthcoming.',
+  ...(() => {
+    const c = PATTERN_CONTENT[`PAT-${(i + 1).toString().padStart(3, '0')}`]
+    return c ? { bodyMd: c.bodyMd, summary: c.summary, howToSpot: [...c.howToSpot], failureMode: c.failureMode } : { bodyMd: '' }
+  })(),
 }))
 
 // ─── Volume V — Trader Profiles (5 stubs) ───────────────────
@@ -273,22 +290,25 @@ const volVProfiles: Case[] = VOL_V_TRADERS.map((t, i) => ({
   status: 'unread',
   trader: t.trader,
   lifespan: t.lifespan,
-  pullQuote: t.pullQuote,
-  bodyMd: 'Biography content forthcoming.',
+  ...(() => {
+    const c = PROFILE_CONTENT[`PRO-${(i + 1).toString().padStart(3, '0')}`]
+    return c
+      ? { pullQuote: c.pullQuote, bodyMd: c.bodyMd, threeLessons: [...c.threeLessons], quoteSource: c.quoteSource, quoteConfidence: c.quoteConfidence }
+      : { pullQuote: t.pullQuote, bodyMd: '' }
+  })(),
 }))
 
-// ─── Volume VI — Mastery achievements (3 stubs) ─────────────
-const volVIAchievements: Case[] = [
-  { id: 'ACH-001', number: 95, volume: 'VI', type: 'achievement', title: 'First Blood',     status: 'locked', description: 'Complete your first simulation.' },
-  { id: 'ACH-002', number: 96, volume: 'VI', type: 'achievement', title: 'Diamond Hands',  status: 'locked', description: 'Hold through a flash crash.' },
-  { id: 'ACH-003', number: 97, volume: 'VI', type: 'achievement', title: 'Pattern Hunter', status: 'locked', description: 'Identify 5 chart patterns correctly.' },
-]
+// ─── Volume VI — Mastery: the real achievements (lib/progress/goals.ts) ─────
+// Status is shown live by the renderer from the player's progress.
+const volVIAchievements: Case[] = ACHIEVEMENTS.map((a, i) => ({
+  id: `ACH-${a.id}`, number: 95 + i, volume: 'VI', type: 'achievement', title: a.title, status: 'locked', description: a.description,
+}))
 
 // ─── Master export — sorted by case number ──────────────────
 export const LEDGER_CASES: Case[] = [
   ...volILectures,
   ...volIIDrills,
-  ...volIIISimulations,
+  ...volIIIAll,
   ...volIVAnalysis,
   ...volVProfiles,
   ...volVIAchievements,

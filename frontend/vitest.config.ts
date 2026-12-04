@@ -16,5 +16,7 @@ export default defineConfig({
     include: ['lib/**/*.test.ts'],
     // Live tests call real APIs and cost tokens: run them with `npm run test:live`.
     exclude: ['**/node_modules/**', '**/*.live.test.ts'],
+    // PGlite (in-memory Postgres) can take >10 s to start when the whole suite runs in parallel.
+    hookTimeout: 60_000,
   },
 })

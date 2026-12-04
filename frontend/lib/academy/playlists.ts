@@ -1,5 +1,9 @@
 // Academy — playlist catalog metadata.
 // Each playlist links to a YouTube playlist + has its own mini-game config.
+// 2026-12-04: 5 of the 10 playlist ids no longer existed on YouTube (404) and the
+// working 5 were attached to the wrong courses (e.g. "Moving Averages" played a
+// playlist titled "volume"). Remapped to existing public playlists, each checked
+// with YouTube's oEmbed endpoint: `node scripts/check-playlists.mjs`.
 
 export interface Playlist {
   slug: string
@@ -8,6 +12,8 @@ export interface Playlist {
   difficulty: 'Beginner' | 'Intermediate' | 'Advanced'
   description: string
   ytPlaylistId: string
+  /** the playlist's real title and channel on YouTube (checked by scripts/check-playlists.mjs) */
+  source: string
   videoCount: number          // approximate, for display
   topics: string[]
   accentColor: string         // hex without #
@@ -22,7 +28,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'Psychology',
     difficulty: 'Beginner',
     description: 'Comprehensive analysis of psychological factors affecting trader behavior and market movements.',
-    ytPlaylistId: 'PLhbDDyiRMHWS3NFtJGYUKMHYbgAiqS4Db',
+    ytPlaylistId: 'PL8FB14A2200B87185',
+    source: 'Financial Markets (2011), Robert Shiller — Yale Courses',
     videoCount: 24,
     topics: ['FOMO', 'Loss aversion', 'Anchoring', 'Herd mentality', 'Disposition effect'],
     accentColor: 'A855F7',
@@ -35,7 +42,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'Tech Analysis',
     difficulty: 'Beginner',
     description: 'Core concepts of technical analysis including chart patterns, support/resistance levels, and price action.',
-    ytPlaylistId: 'PLhbDDyiRMHWSqKcT5-ptrPGS6QPUFX3YP',
+    ytPlaylistId: 'PLX2SHiKfualH_xMbGM-3zWC47s9gUjGR_',
+    source: 'Complete Guide to Technical Analysis of Stocks — Zerodha Varsity',
     videoCount: 32,
     topics: ['Support/Resistance', 'Trend lines', 'Chart patterns', 'Breakouts'],
     accentColor: '3B82F6',
@@ -48,7 +56,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'Risk',
     difficulty: 'Beginner',
     description: 'Essential risk management techniques including position sizing, stop losses, and portfolio protection methods.',
-    ytPlaylistId: 'PLhbDDyiRMHWQW5913v-6BUuM_Or_MafQD',
+    ytPlaylistId: 'PLD18sR-9Y-XFVCP-cSjCLr8A1B_IRsvp-',
+    source: 'Investment Topics — The Plain Bagel',
     videoCount: 18,
     topics: ['Position sizing', 'Stop loss', 'Risk-reward', 'Portfolio heat'],
     accentColor: 'FF1F1F',
@@ -61,7 +70,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'Swing',
     difficulty: 'Intermediate',
     description: 'Practical swing trading strategies for capturing medium-term market moves and managing multi-day positions.',
-    ytPlaylistId: 'PLhbDDyiRMHWSm2cERzF5qPV6PYrkcASu5',
+    ytPlaylistId: 'PLCwIUJ315Zt8aawnFJgOGHSd73MozWP13',
+    source: 'supply and demand — curated by Jahanvi Sengar',
     videoCount: 22,
     topics: ['Setups', 'Multi-day holds', 'Earnings plays', 'Weekly bias'],
     accentColor: '10B981',
@@ -74,7 +84,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'Candles',
     difficulty: 'Intermediate',
     description: 'In-depth study of candlestick formations, reversal patterns, and pure price action trading methods.',
-    ytPlaylistId: 'PLhbDDyiRMHWTSdKa8OekP9EUM1xsmdByG',
+    ytPlaylistId: 'PLCwIUJ315Zt-5UdpGFBwdaVUUO3N2OMlh',
+    source: 'technical analysis — curated by Jahanvi Sengar',
     videoCount: 28,
     topics: ['Doji', 'Hammer', 'Engulfing', 'Morning star', 'Evening star'],
     accentColor: 'D4A04D',
@@ -87,7 +98,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'MA & Trend',
     difficulty: 'Intermediate',
     description: 'Using moving averages for trend identification and developing systematic trend-following trading systems.',
-    ytPlaylistId: 'PLCwIUJ315Zt8kXbSS47w6O3CgzAXuaxSc',
+    ytPlaylistId: 'PLX2SHiKfualH_xMbGM-3zWC47s9gUjGR_',
+    source: 'Complete Guide to Technical Analysis of Stocks — Zerodha Varsity',
     videoCount: 20,
     topics: ['Golden cross', 'Death cross', 'Trend identification', 'MA stacks'],
     accentColor: '14B8A6',
@@ -100,7 +112,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'Volume',
     difficulty: 'Intermediate',
     description: 'Analyzing volume patterns and understanding market structure to identify institutional activity and breakouts.',
-    ytPlaylistId: 'PLCwIUJ315Zt-5UdpGFBwdaVUUO3N2OMlh',
+    ytPlaylistId: 'PLCwIUJ315Zt8kXbSS47w6O3CgzAXuaxSc',
+    source: 'volume — curated by Jahanvi Sengar',
     videoCount: 16,
     topics: ['Volume confirmation', 'Volume divergence', 'Smart money', 'Liquidity zones'],
     accentColor: 'E11D48',
@@ -113,7 +126,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'Plan',
     difficulty: 'Beginner',
     description: 'Creating comprehensive trading plans with clear entry/exit rules, trade journaling, and performance tracking.',
-    ytPlaylistId: 'PLCwIUJ315Zt_6HqAHTkQF6RWRgq22a5Fn',
+    ytPlaylistId: 'PLX2SHiKfualH9XGLv9r1sdKucoGky35J7',
+    source: 'Complete Guide to Basics of Stock Market — Zerodha Varsity',
     videoCount: 14,
     topics: ['Entry rules', 'Exit rules', 'Position sizing', 'Trade journal'],
     accentColor: '06B6D4',
@@ -126,7 +140,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'Momentum',
     difficulty: 'Advanced',
     description: 'Trading momentum indicators and volatility-based strategies for capturing rapid market moves.',
-    ytPlaylistId: 'PLCwIUJ315Zt-VeBLzenEscwp81Tg6DqxT',
+    ytPlaylistId: 'PLCwIUJ315Zt_6HqAHTkQF6RWRgq22a5Fn',
+    source: 'volatility — curated by Jahanvi Sengar',
     videoCount: 18,
     topics: ['ATR', 'Bollinger bands', 'Breakouts', 'Volatility expansion'],
     accentColor: 'F97316',
@@ -139,7 +154,8 @@ export const PLAYLISTS: Playlist[] = [
     shortTitle: 'Backtest',
     difficulty: 'Advanced',
     description: 'Methods for backtesting trading strategies, performance analysis, and statistical validation of trading systems.',
-    ytPlaylistId: 'PLCwIUJ315Zt8aawnFJgOGHSd73MozWP13',
+    ytPlaylistId: 'PLD7IrLyN7uvK473JGNGZZbjNPvNgI5Gmd',
+    source: 'Learn Algorithmic Trading Strategies — QuantInsti',
     videoCount: 12,
     topics: ['Sharpe ratio', 'Drawdown', 'Walk-forward', 'Statistical edge'],
     accentColor: '8B5CF6',
