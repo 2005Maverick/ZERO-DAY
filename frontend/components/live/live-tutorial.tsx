@@ -283,6 +283,16 @@ const COV20_ONLY_SLIDE_IDS = new Set([3, 9])
  * as they are there; other scenarios get their own day, money, hours and indices
  * (lib/session/scenario-copy) and skip the COV-20-only demos.
  */
+const REACTIVE_NOTE = 'Reactive market: prices start from this day but are then made by simulated traders, and your own orders move them. They are not the recorded prices.'
+
+function withReactiveNote(slides: Slide[], reactive: boolean): Slide[] {
+  if (!reactive) return slides
+  return slides.map((slide, i) => i !== 0 ? slide : {
+    ...slide,
+    bullets: [REACTIVE_NOTE, ...(slide.bullets ?? []).filter(b => !/minute-by-minute path|synthetic reconstruction|historically accurate/i.test(b))],
+  })
+}
+
 function slidesFor(s: ScenarioInfo): Slide[] {
   if (usesHandBuiltIntro(s)) return SLIDES
   const overrides: Record<number, Partial<Slide>> = {
@@ -311,8 +321,9 @@ export function LiveTutorial({ open, onClose }: TutorialProps) {
   const { track } = useTracer()
   const slideEnterRef = useRef<number>(Date.now())
 
-  const { scenario } = useLiveSession()
-  const slides = useMemo(() => slidesFor(scenario), [scenario])
+  const { scenario, state } = useLiveSession()
+  const reactive = !!state.market
+  const slides = useMemo(() => withReactiveNote(slidesFor(scenario), reactive), [scenario, reactive])
   const phases = useMemo(() => slides.map(s => s.phase), [slides])
   const slide = slides[idx]
   const isLast = idx === slides.length - 1
