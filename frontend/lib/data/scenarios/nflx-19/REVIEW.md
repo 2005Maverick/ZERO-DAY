@@ -74,3 +74,22 @@ Less certain (labelled "time approximate"; verify):
 - n7 John Williams' speech: I recall it on 18 July 2019, in the afternoon, moving rate-cut
   odds (the New York Fed later said it was not about near-term policy). Time is a guess.
 - n8 "higher in the afternoon": consistent with the daily bars; the shape is reconstructed.
+
+## Source check (2026-12-05, automated research, not a substitute for the owner's sign-off)
+
+Web research by Claude. Boxes above are left for the owner. No manifest changes were needed.
+
+- ✅ Date: Netflix Q2 2019 results published 17 July 2019 after the close; stock reacted 18 July. Al Jazeera/Bloomberg "Netflix stock drops more than 10 percent after earnings shortfall" (17 Jul 2019) https://www.aljazeera.com/economy/2019/7/17/netflix-stock-drops-more-than-10-percent-after-earnings-shortfall
+- ✅ NFLX, AMZN, AAPL, MSFT, TSLA: all NASDAQ-listed in July 2019. AMZN/AAPL relevant as streaming rivals (Prime Video, Apple TV+); MSFT reported that evening; TSLA an unrelated control (as REVIEW notes).
+- ✅ Briefing: US paid subs −130k, first US loss since 2011 (Al Jazeera above; Variety); global paid adds 2.7m vs 5m forecast (9to5Mac "Netflix US subscriber drop" 17 Jul 2019 https://9to5mac.com/2019/07/17/netflix-us-subscriber-drop/); shares fell as much as 13% after hours (Al Jazeera). Some outlets give −126k (Yahoo); −130k is the rounded figure in Netflix's letter. Microsoft reported FY19 Q4 on 18 July after the close (Microsoft "Microsoft Cloud powers record fourth-quarter results" https://news.microsoft.com/2019/07/18/microsoft-cloud-powers-record-fourth-quarter-results ; call 2:30 p.m. PT).
+- ✅ Category "Earnings", tags fit.
+- ✅ n1 opened ~10% lower (data −10.7%); Reuters via Investing.com "Netflix shares sink 11%, analysts still see growth" (18 Jul 2019) https://m.ca.investing.com/news/stock-market-news/netflix-shares-sink-11-analysts-still-see-growth-1920709 . 09:30 is the scheduled open.
+- ✅ n2 reasons and 7m Q3 forecast: Al Jazeera ("higher prices and a weak slate"; 7 million forecast). Fox Business: executives blamed "a weak slate of content" https://www.foxbusiness.com/markets/us-stocks-wall-street-july-18-2019 . Time approximate: honest (letter published 17 July).
+- ✅ n3 "Ten Wall Street brokerages cut their share price targets ... but did not downgrade" (Reuters via Investing.com, above); e.g. JPMorgan $450→$425, BMO $470→$440. Time approximate: honest (TheFly notes from ~10:37 ET).
+- ✅ n5 Disney+ launch set for 12 Nov 2019; Friends to HBO Max and The Office to NBC (announced June/July 2019). Yahoo "Netflix isn't sweating the loss of Friends and The Office" https://news.yahoo.com/m/1f061b64-0834-330b-8ffb-91d22d7f109a/netflix-isn%E2%80%99t-sweating-the.html . Commentary framing, time approximate: honest.
+- ✅ n7 New York Fed, "Living Life Near the ZLB", 18 Jul 2019, CEBRA meeting: "it pays to act quickly to lower rates at the first sign of economic distress" https://www.newyorkfed.org/newsevents/speeches/2019/wil190718 ; odds of a 50bp July cut jumped (Central Banking "New York Fed forced to clarify Williams' speech" https://www.centralbanking.com/central-banks/monetary-policy/4326471/new-york-fed-forced-to-clarify-williams-speech). Time not on the page; Reuters says stocks were lower "for a majority of the session" before Williams' remarks, so early-to-mid afternoon. 13:45 approximate: plausible, unsourced minute.
+- ✅ n8 AP: stocks "reversed course from an early slump and closed higher" (InsuranceNewsNet "Stocks shake off an early slump and head higher" https://insurancenewsnet.com/oarticle/stocks-shake-off-an-early-slump-and-head-higher). FXEmpire "Major cash, futures stock indexes turn higher after Fed's Williams' bullish signal" (updated 19:56 GMT) https://www.fxempire.com/news/article/major-cash-futures-stock-indexes-turn-higher-after-feds-williams-bullish-signal-587541
+- ✅ n9 Microsoft after the close (Microsoft release above).
+- ✅ n4, n6 illustrative: labelled, plausible.
+
+Not verified: exact minute of Williams' remarks.

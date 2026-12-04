@@ -53,12 +53,12 @@ export const AAPL20_MANIFEST: ScenarioManifest = {
   news: [
     { id: "a1", fireAt: at(9, 30), flag: "🍎", headline: "Apple opens about 7% higher after record June-quarter results and a 4-for-1 stock split", severity: "critical", classification: "signal", source: "NASDAQ · 09:30", impacts: [{ symbol: "AAPL", pctImpact: 0.01 }] },
     { id: "a2", fireAt: at(9, 35), flag: "📦", headline: "Amazon opens higher after doubling its quarterly profit to a record $5.2 billion as lockdown shoppers moved online", severity: "high", classification: "signal", source: "Amazon results, 30 July · time approximate", impacts: [{ symbol: "AMZN", pctImpact: 0.005 }] },
-    { id: "a3", fireAt: at(9, 40), flag: "🔍", headline: "Alphabet falls after reporting the first drop in quarterly revenue in its history; Facebook rises after beating forecasts", severity: "high", classification: "signal", source: "Company results, 30 July · time approximate", impacts: [{ symbol: "GOOGL", pctImpact: -0.005 }, { symbol: "FB", pctImpact: 0.005 }] },
-    { id: "a4", fireAt: at(10, 0), flag: "🧾", headline: "University of Michigan: consumer sentiment fell in July as coronavirus cases rose", severity: "medium", classification: "signal", source: "University of Michigan survey · 10:00" },
+    { id: "a3", fireAt: at(9, 40), flag: "🔍", headline: "Alphabet falls after reporting the first year-on-year fall in quarterly revenue in its history; Facebook rises after beating forecasts", severity: "high", classification: "signal", source: "Company results, 30 July · time approximate", impacts: [{ symbol: "GOOGL", pctImpact: -0.005 }, { symbol: "FB", pctImpact: 0.005 }] },
+    { id: "a4", fireAt: at(10, 0), flag: "🧾", headline: "University of Michigan: consumer sentiment fell in July as coronavirus cases rose", severity: "medium", classification: "signal", source: "University of Michigan survey · time approximate" },
     { id: "a5", fireAt: at(10, 45), flag: "💬", headline: "Forum post: \"AAPL to $500 before the split, easy money\"", severity: "low", classification: "noise", source: ILLUSTRATIVE },
     { id: "a6", fireAt: at(12, 0), flag: "🏛", headline: "Extra federal unemployment benefits of $600 a week run out today; talks in Congress on an extension remain stuck", severity: "medium", classification: "signal", source: "Washington · time approximate" },
     { id: "a7", fireAt: at(13, 30), flag: "🗣", headline: "Pundit: \"a split doesn't change what the company is worth; sell the news\"", severity: "low", classification: "noise", source: ILLUSTRATIVE },
-    { id: "a8", fireAt: at(15, 45), flag: "🏆", headline: "Apple on course to overtake Saudi Aramco as the world's most valuable listed company", severity: "high", classification: "signal", source: "Market wire · time approximate", impacts: [{ symbol: "AAPL", pctImpact: 0.002 }] },
+    { id: "a8", fireAt: at(15, 45), flag: "🏆", headline: "Apple's market value moves above Saudi Aramco's, making it the world's most valuable listed company", severity: "high", classification: "signal", source: "Market wire · time approximate", impacts: [{ symbol: "AAPL", pctImpact: 0.002 }] },
   ],
   circuits: [],
 }
