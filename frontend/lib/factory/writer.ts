@@ -59,6 +59,7 @@ const at = (h: number, m: number) => h * 60 + m - ${ex}.openMinuteOfDay
 const ILLUSTRATIVE = ${q(ILLUSTRATIVE_SOURCE)}
 
 export const ${manifestConst(m.id)}: ScenarioManifest = {
+  pendingReview: true,   // set to false once REVIEW.md's "Verify by hand" list is ticked
   id: ${q(m.id)},
   title: ${q(m.title)},
   subtitle: ${q(m.subtitle)},

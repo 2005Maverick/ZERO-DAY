@@ -64,7 +64,7 @@ describe('runFactory: dry run, end to end', async () => {
     const withHints = { ...m, hints: { NASDAQ: { lowAt: [1, 30] as [number, number] }, NFLX: { highAt: [0, 5] as [number, number], lowAt: [200, 380] as [number, number] } } }
     fs.writeFileSync(file, renderManifest(withHints, { eventName: 'x', modelId: 'scripted', generatedOn: '2026-12-04' }))
     const mod = await import(/* @vite-ignore */ file)
-    expect(mod.NFLX19_MANIFEST).toEqual(withHints)
+    expect(mod.NFLX19_MANIFEST).toEqual({ ...withHints, pendingReview: true })   // new scenarios start unreviewed
   })
   afterAll(() => fs.rmSync(path.join(__dirname, '__generated_test__'), { recursive: true, force: true }))
 

@@ -18,6 +18,7 @@ const at = (h: number, m: number) => h * 60 + m - LSE.openMinuteOfDay
 const ILLUSTRATIVE = "Illustrative (not a historical headline)"
 
 export const BRX16_MANIFEST: ScenarioManifest = {
+  pendingReview: true,   // set to false once REVIEW.md's "Verify by hand" list is ticked
   id: "BRX-16",
   title: "The Brexit Shock",
   subtitle: "The morning after the referendum",

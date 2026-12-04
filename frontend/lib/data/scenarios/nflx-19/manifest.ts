@@ -18,6 +18,7 @@ const at = (h: number, m: number) => h * 60 + m - NASDAQ.openMinuteOfDay
 const ILLUSTRATIVE = "Illustrative (not a historical headline)"
 
 export const NFLX19_MANIFEST: ScenarioManifest = {
+  pendingReview: true,   // set to false once REVIEW.md's "Verify by hand" list is ticked
   id: "NFLX-19",
   title: "The Subscriber Shock",
   subtitle: "Netflix misses, the morning after",

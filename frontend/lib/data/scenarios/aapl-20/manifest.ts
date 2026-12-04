@@ -20,6 +20,7 @@ const at = (h: number, m: number) => h * 60 + m - NASDAQ.openMinuteOfDay
 const ILLUSTRATIVE = "Illustrative (not a historical headline)"
 
 export const AAPL20_MANIFEST: ScenarioManifest = {
+  pendingReview: true,   // set to false once REVIEW.md's "Verify by hand" list is ticked
   id: "AAPL-20",
   title: "Apple's Surprise Quarter",
   subtitle: "Big Tech reports, the morning after",

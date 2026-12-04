@@ -26,6 +26,8 @@ export type ScenarioCategory = (typeof SCENARIO_CATEGORIES)[number]
 
 export interface ScenarioManifest {
   id: string
+  /** factory scenario whose AI-drafted headlines a person has not yet fact-checked (REVIEW.md); shown to players */
+  pendingReview?: boolean
   title: string
   subtitle: string
   /** the trading day, YYYY-MM-DD */
@@ -90,6 +92,6 @@ export function buildScenario(m: ScenarioManifest, daily: DailyFile): BuiltScena
   return {
     manifest: m,
     dataset: { scenarioId: m.id, timeline, news: m.news, circuits: m.circuits, indices, market: m.market },
-    dataNote: `Daily open/high/low/close and previous close are real (${daily.source}, fetched ${daily.fetchedAt.slice(0, 10)}). The minute-by-minute path between them is reconstructed (ADR-009).`,
+    dataNote: `Daily open/high/low/close and previous close are real (${daily.source}, fetched ${daily.fetchedAt.slice(0, 10)}). The minute-by-minute path between them is reconstructed (ADR-009).${m.pendingReview ? ' Headlines were drafted with AI and checked from memory; a human fact-check is still pending.' : ''}`,
   }
 }
