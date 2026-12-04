@@ -12,6 +12,7 @@ import type { ResearchFindings, ResearchInput } from './research/research'
 import { coachTemplate, type CoachFeedback, type CoachRunInput } from './coach/coach'
 import { coachHistory } from './coach/history'
 import type { AuditInput } from '@/lib/db/audit'
+import { datasetFor } from '@/lib/market/view'
 
 // ============================================================================
 // POST /api/pipeline (2.x wiring, ADR-002/003/008): one decision event →
@@ -95,8 +96,11 @@ export async function handlePipelineRequest(req: Request, deps: PipelineRequestD
 
   const ctx: Omit<ToolContext, 'signal'> = {
     session: { source: 'server_replay', scenarioId: session.scenarioId, simMinute: claimed.simMinute, state: stateBefore! },
-    scenario: scenario.dataset,
+    // Reactive market (ADR-015): tools read the crowd's prices as they stood at the decision.
+    scenario: datasetFor(scenario.dataset, stateBefore!),
   }
+  // Said plainly to the agents, so they don't present simulated crowd prices as history.
+  const scenarioLabel = stateBefore?.market ? `${scenario.label} (reactive market: intraday prices come from simulated traders and the player's own orders)` : scenario.label
   const claimedEvent: DecisionEvent = { ...claimed, facts: {}, summary: '' }
 
   // 8.4: the per-user limit, checked only now that the request is valid and about to spend tokens.
@@ -105,9 +109,9 @@ export async function handlePipelineRequest(req: Request, deps: PipelineRequestD
   const run = await runPipeline<ResearchFindings, CoachFeedback, readonly JournalEntry<Action>[]>(claimedEvent, entries, {
     // Only events triggered by THIS action count: an older event can't be replayed for fresh feedback.
     detect: log => monitorSession(log, scenario.dataset).filter(e => e.actionSeq === actionSeq),
-    research: event => deps.research({ event, scenarioLabel: scenario.label, market: scenario.market }, ctx),
+    research: event => deps.research({ event, scenarioLabel, market: scenario.market }, ctx),
     coach: async ({ event, findings }) => deps.coach({
-      event, findings, scenarioLabel: scenario.label, market: scenario.market,
+      event, findings, scenarioLabel, market: scenario.market,
       history: coachHistory(event.kind, actionSeq, monitorSession(entries, scenario.dataset), (await deps.pastSessions?.().catch(() => [])) ?? []),
     }),
     template: coachTemplate,

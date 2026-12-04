@@ -3,6 +3,7 @@
 import { Pause, Play, ArrowLeft, BookOpen } from 'lucide-react'
 import { useLiveSession } from '@/lib/contexts/live-session-context'
 import { useEffect, useState } from 'react'
+import { ReactiveMarketBadge } from './market-mode'
 
 interface LiveHudProps {
   onExit: () => void
@@ -81,6 +82,7 @@ export function LiveHud({ onExit }: LiveHudProps) {
               <span style={{ color: 'rgba(255,255,255,0.4)', margin: '0 6px' }}>·</span>
               {state.scenarioId}
             </span>
+            <ReactiveMarketBadge/>
           </div>
           <div style={{
             fontFamily: 'var(--font-jetbrains), monospace',

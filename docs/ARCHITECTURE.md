@@ -92,6 +92,10 @@ Groq's free tier allows, per model, 1,000 requests/day, 8,000 tokens/minute and 
 
 Free sources provide real daily OHLC (including NSE) but no historical minute data. Three new scenarios use **real daily bars**, un-adjusted for later splits, with a **seeded, deterministic intraday reconstruction**. That reconstruction hits each real open, high, low and close exactly and co-moves with the index. COV-20 remains a synthetic reconstruction and is labelled as such.
 
+### 3.7 An opt-in market that reacts to the player (ADR-015)
+
+In "Reactive market" mode, chosen before the bell and journaled, prices come from a seeded crowd of trader agents (market maker, value traders anchored to the scenario's path, momentum, contrarian, forced and noise traders) and the player's orders walk the same order book. The market lives in the engine state, so replay, Monitor, Research and the scorecard stay exact and see the same prices. Realism is measured, not assumed: `docs/evidence/market-realism-2026-12-04.md` (stylized facts vs a no-agent baseline and the replay reconstruction, with the failures listed). Replay remains the default.
+
 ---
 
 ## 4. Does the multi-agent design beat one good prompt? (evidence)

@@ -12,7 +12,8 @@
     "eval": "vitest run -c vitest.live.config.ts lib/eval/eval.live.test.ts",
     "eval:research": "vitest run -c vitest.live.config.ts lib/eval/research-turns.live.test.ts",
     "study:pilot": "vitest run -c vitest.live.config.ts lib/study/pilot.live.test.ts",
-    "factory": "node scripts/factory.mjs"
+    "factory": "node scripts/factory.mjs",
+    "eval:market": "vitest run -c vitest.market.config.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.41",
