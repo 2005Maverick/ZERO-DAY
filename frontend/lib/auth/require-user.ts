@@ -1,7 +1,7 @@
 import 'server-only'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { DEMO_MODE } from './demo'
+import { demoAgentsEnabled, type DemoEnv } from './demo-agents'
 import { consumeQuota, type QuotaBucket, type RpcClient } from '@/lib/db/quota'
 
 /**
@@ -10,11 +10,13 @@ import { consumeQuota, type QuotaBucket, type RpcClient } from '@/lib/db/quota'
  * so each route checks for itself.
  * Returns the user id, or a 401 response to return as-is. `reply` is included
  * because the V1 clients display that field.
- * Demo mode (no Supabase) has no users, so it is let through.
+ * Demo mode (no Supabase) has no users, so it is let through, but never in a production build or Vercel production.
  * Written by Claude at Bhavya's request (2026-10-03).
  */
-export async function requireUser(bucket?: QuotaBucket): Promise<string | Response> {
-  if (DEMO_MODE) return 'demo'
+export async function requireUser(bucket?: QuotaBucket, env?: DemoEnv): Promise<string | Response> {
+  // Demo identity only outside production (same rule as the agents, ADR-017): a demo
+  // flag set by mistake on a production deploy must not open the AI routes to anyone.
+  if (demoAgentsEnabled(env)) return 'demo'
   try {
     const supabase = await createClient()
     const { data } = await supabase.auth.getUser()
