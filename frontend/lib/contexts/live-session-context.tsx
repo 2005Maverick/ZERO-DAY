@@ -47,6 +47,8 @@ interface LiveSessionContextValue {
   money: (amount: number, decimals?: number) => string
   /** minute the session was restored at after a page refresh, else null */
   resumedAt: number | null
+  /** journal entries that came back with a restored session (already coached before the refresh); 0 if none */
+  restoredEntries: number
   /** forget the locally saved session (Exit / forfeit) */
   discardSaved: () => void
   /** 'reactive' = prices come from the agent crowd and react to the player's orders (ADR-015) */
@@ -84,6 +86,7 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO, i
   const tickRef = useRef<NodeJS.Timeout | null>(null)
   const [ready, setReady] = useState(false)
   const [resumedAt, setResumedAt] = useState<number | null>(null)
+  const [restoredEntries, setRestoredEntries] = useState(0)
   const discarded = useRef(false)
 
   // Resume after refresh: restore a saved, unfinished session before starting a new one.
@@ -94,6 +97,7 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO, i
       noteServerSessionId(dataset.scenarioId, snap.sessionId ?? null)
       rootDispatch({ type: '__RESTORE', journaled: { live: restored.state, entries: restored.entries } })
       setResumedAt(restored.state.currentMinute)
+      setRestoredEntries(restored.entries.length)
     } else if (snap) {
       clearResume(window.localStorage, dataset.scenarioId)
     }
@@ -206,9 +210,9 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO, i
     getBars, getIndexLatest, pendingNews, whisperForMinute,
     symbols,
     journal: journaled.entries,
-    scenario, market: scenario.market, clock, money, resumedAt, discardSaved,
+    scenario, market: scenario.market, clock, money, resumedAt, discardSaved, restoredEntries,
     marketMode, canChangeMarketMode, setMarketMode,
-  }), [marketMode, canChangeMarketMode, setMarketMode, resumedAt, discardSaved, state, journaled.entries, ltp, prevClose, pctChange, totalEquity, dayPnL, dayPnLPct, positionsValue, marginUsed, getBars, getIndexLatest, pendingNews, whisperForMinute, symbols, scenario, clock, money])
+  }), [restoredEntries, marketMode, canChangeMarketMode, setMarketMode, resumedAt, discardSaved, state, journaled.entries, ltp, prevClose, pctChange, totalEquity, dayPnL, dayPnLPct, positionsValue, marginUsed, getBars, getIndexLatest, pendingNews, whisperForMinute, symbols, scenario, clock, money])
 
   return <LiveSessionContext.Provider value={value}>{children}</LiveSessionContext.Provider>
 }

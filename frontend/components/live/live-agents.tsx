@@ -27,7 +27,7 @@ import { DEMO_MODE } from '@/lib/auth/demo'
 interface Card { event: DetectedEvent; result: FeedbackResult | null }
 
 export function LiveAgents() {
-  const { state, journal, dispatch } = useLiveSession()
+  const { state, journal, dispatch, restoredEntries } = useLiveSession()
   const sync = useSessionSync()
   const [card, setCard] = useState<Card | null>(null)
 
@@ -72,6 +72,9 @@ export function LiveAgents() {
   useEffect(() => {
     const scenario = SCENARIOS[state.scenarioId]
     const last = journal.at(-1)?.seq ?? -1
+    // A session restored after a refresh: its decisions were already coached before the
+    // refresh, so don't ask (and spend tokens) again (2026-12-05).
+    if (restoredEntries > 0 && processedSeq.current < restoredEntries - 1) processedSeq.current = restoredEntries - 1
     if (!scenario || last <= processedSeq.current) return
     const events = newEvents(journal, processedSeq.current, scenario.dataset)
     processedSeq.current = last
@@ -83,7 +86,7 @@ export function LiveAgents() {
     }
     setCard({ event, result: null })
     coalescer.current?.submit(event)
-  }, [journal, state.scenarioId, dispatch])
+  }, [journal, state.scenarioId, dispatch, restoredEntries])
 
   function dismiss() {
     setCard(null)
