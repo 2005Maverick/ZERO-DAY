@@ -86,7 +86,7 @@ export function PnlHero({ finalValue, startingCapital, pnlRupees, pnlPct }: Prop
         fontSize: '13px',
         color: '#475569',
       }}>
-        Started with ₹{Math.round(startingCapital).toLocaleString('en-IN')} · Nifty 50 fell −5.2% that day
+        Started with ₹{Math.round(startingCapital).toLocaleString('en-IN')} · on the real 9 March 2020 the Sensex fell 5.2% and the Nifty 4.9%
       </div>
 
       {isPositive && (

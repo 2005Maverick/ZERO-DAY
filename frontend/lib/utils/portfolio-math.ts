@@ -26,8 +26,12 @@ export function computeDiversificationScore(
   allocations: Record<string, Allocation>,
   totalValue: number
 ): number {
-  if (totalValue <= 0) return 0
-  const weights = Object.values(allocations).map(a => a.currentValue / totalValue)
+  // Spread across the money actually INVESTED: cash is safety, not diversification.
+  // (Weighting by total value scored "one stock + cash" as 4.3/5 "excellent".)
+  void totalValue
+  const invested = Object.values(allocations).reduce((s, a) => s + Math.max(0, a.currentValue), 0)
+  if (invested <= 0) return 0
+  const weights = Object.values(allocations).map(a => Math.max(0, a.currentValue) / invested)
   const hhi = weights.reduce((sum, w) => sum + w * w, 0)
   // HHI: 1.0 = fully concentrated, 1/6 ≈ 0.167 = perfectly diversified
   // Map to 0–5 score: lower HHI = higher score
@@ -104,16 +108,21 @@ export function detectMistakes(
     })
   }
 
-  // Mistake 2: over-concentrated (>50%) in one stock after any event
+  // Mistake 2: over-concentrated (>50%) in one stock after any event (once per stock)
+  const concentrated = new Set<string>()
   for (const snap of snapshots) {
     for (const [symbol, alloc] of Object.entries(snap.allocations)) {
       const weight = alloc.currentValue / snap.portfolioValue
-      if (weight > 0.5) {
+      if (weight > 0.5 && !concentrated.has(symbol)) {
+        concentrated.add(symbol)
+        const fell = alloc.pnlRupees < 0
         mistakes.push({
           atSecond: snap.atSecond,
           label: `Over-Concentrated in ${symbol}`,
-          detail: `${Math.round(weight * 100)}% in one stock. When it fell, your portfolio had no cushion.`,
-          costRupees: Math.round(alloc.pnlRupees < 0 ? Math.abs(alloc.pnlRupees) * 0.5 : 0),
+          detail: fell
+            ? `${Math.round(weight * 100)}% in one stock. When it fell, your portfolio had no cushion.`
+            : `${Math.round(weight * 100)}% in one stock. It went your way this time, but one bad headline would have hit most of your money.`,
+          costRupees: Math.round(fell ? Math.abs(alloc.pnlRupees) * 0.5 : 0),
         })
         break
       }

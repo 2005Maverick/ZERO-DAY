@@ -12,7 +12,7 @@ export const COVID_RULES: CausalRule[] = [
     id: 'pharma-safe-haven',
     name: 'Pharma Safe Haven',
     shortRule: 'In health crises, pharma stocks surge. Medicine demand never falls.',
-    example: 'Sun Pharma rose +5.4% on March 9, 2020 while Nifty fell 5.2%.',
+    example: 'In this recreation of 9 March 2020, Sun Pharma rises while the index falls.',
     triggerCondition: 'bought_sunpharma_before_who_event',
   },
   {
