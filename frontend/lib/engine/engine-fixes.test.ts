@@ -86,7 +86,7 @@ describe('#3 cash is reserved for pending buys', () => {
         for (const p of Object.values(s.positions)) expect(p.qty).toBeGreaterThan(0)
       }
     }
-  })
+  }, 20_000)   // ~12k reducer steps: over the 5 s default when the whole suite runs in parallel
 })
 
 describe('#4 no fake sells', () => {
