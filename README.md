@@ -4,7 +4,7 @@
 
 ### *Trade History. Master the Future.*
 
-[![Next.js](https://img.shields.io/badge/Next.js-15-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.0-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Supabase](https://img.shields.io/badge/Supabase-Auth-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
@@ -15,7 +15,7 @@
 
 **A premium trading simulator where you relive history's most dramatic market moments.**
 
-*What if you could trade the 2008 crash? The GameStop squeeze? The Bitcoin halving?*
+*Trade the 2020 crash, Brexit night or the GameStop squeeze without knowing how the day ends, with a coach that speaks up at the moment you make a risky decision.*
 
 [🚀 Live Demo](https://zerodaymarket.vercel.app) · [🐛 Report Bug](../../issues) · [✨ Request Feature](../../issues)
 
@@ -36,13 +36,16 @@
 <td width="50%">
 
 ### 🎯 **Historical Scenarios**
-Relive iconic market days without knowing the outcome. Four are playable:
-- **COV-20:** the 9 March 2020 NSE crash.
+Relive market days without knowing the outcome. Seven are playable:
+- **COV-20:** the 9 March 2020 NSE crash (synthetic prices).
 - **TAX-19:** the corporate-tax-cut rally, 20 September 2019, NSE.
 - **ELEC-24:** the election-results shock, 4 June 2024, NSE.
 - **GME-21:** the GameStop squeeze, 27 January 2021, NYSE.
+- **BRX-16:** the morning after the Brexit vote, 24 June 2016, LSE.
+- **NFLX-19:** Netflix's subscriber miss, 18 July 2019, NASDAQ.
+- **AAPL-20:** Apple's surprise quarter, 31 July 2020, NASDAQ.
 
-The last three use **real daily prices** (open, high, low, close); the minute-by-minute path between them is reconstructed and labelled as such. COV-20's prices are a synthetic reconstruction. See `docs/DECISIONS.md` (ADR-009/011).
+All but COV-20 use **real daily prices** (open, high, low, close); the minute-by-minute path is reconstructed and labelled. New days come from the **scenario factory** (`npm run factory -- "<event>"`), whose AI-drafted headlines a person must review (`REVIEW.md` per scenario). Play the recorded day, or the **reactive market**, where a crowd of simulated traders reacts to your own orders (ADR-015).
 
 </td>
 <td width="50%">
@@ -61,8 +64,8 @@ A three-stage agent pipeline watches your trades as you make them. **Monitor** (
 </td>
 <td width="50%">
 
-### 🏆 **Competitive Leaderboards**
-See how your decisions stack up. The leaderboard currently lives in your browser (local only).
+### 🏆 **Leaderboard and progress**
+An opt-in global leaderboard ranked by beating buy-and-hold on the same day, an anonymous "how others did" comparison (shown only once 5+ sessions exist), and a dashboard with streaks, a daily challenge, achievements and a profile.
 
 </td>
 </tr>
@@ -76,7 +79,7 @@ Practice with simulated capital. Make bold moves and learn from mistakes—witho
 <td width="50%">
 
 ### 📈 **Performance Analytics**
-Track your progress over time with detailed statistics, win rates, and personalized improvement suggestions.
+Every session is scored by replaying its log: return, gap to buy-and-hold, drawdown, Sharpe, win rate and a discipline score, plus a trend of your mistake rate across sessions and what to practise next.
 
 </td>
 </tr>
@@ -90,7 +93,7 @@ Track your progress over time with detailed statistics, win rates, and personali
 
 | Category | Technology |
 |:--------:|:----------:|
-| **Framework** | Next.js 15 (App Router) |
+| **Framework** | Next.js 16 (App Router), React 19 |
 | **Language** | TypeScript |
 | **Styling** | Tailwind CSS v4 |
 | **Animations** | Framer Motion |
@@ -107,7 +110,7 @@ Track your progress over time with detailed statistics, win rates, and personali
 
 ### Prerequisites
 
-- **Node.js** 18+ 
+- **Node.js** 22 (as in CI) 
 - **npm** or **pnpm**
 - **Supabase** account (free tier works)
 
@@ -223,19 +226,17 @@ ZERO-DAY/
 
 ## 🎯 Roadmap
 
-- [x] 🎬 Cinematic splash page with video background
-- [x] 📝 Premium signup/login pages
-- [x] 🏠 Scenario Library & Dossier Workbench
-- [x] 📊 Live trading simulation engine (deterministic tick-loop)
-- [x] 🧠 ORUS AI Coaching & Feedback System
-- [x] 🏆 Global Leaderboard & Social Ticker (Local Sync)
-- [x] 📈 Performance Analytics & Telemetry Debrief
-- [x] 🎓 Trading Academy & 10+ Mini-Games
-- [x] 🤖 RL-based Content Recommender & Behavioral Tracer
-- [x] 🧩 V2: Monitor → Research → Coach agent pipeline, live in the simulator
-- [x] 🗄️ V2: Supabase session log, decision-audit trail, row-level security, Google sign-in
-- [x] 📚 V2: 3 more scenarios on real daily data · evaluation set (pipeline vs single prompt) · scoring, baselines & progression dashboard
-- [ ] 🔬 V2: the cross-session study (`docs/STUDY.md`)
+- [x] 🎬 Cinematic splash page · signup/login (email + Google)
+- [x] 📊 Live trading engine: market, limit, stop-loss and stop-loss-market orders, position stops, cash reserved for pending orders, NSE circuit breakers, NYSE/NASDAQ volatility halts, resume after a page refresh
+- [x] 🧩 Monitor → Research → Coach agents, server re-check by replay, audit trail
+- [x] 🤖 Supervisor (ORUS), bull-vs-bear debate, Director and Curriculum agents
+- [x] 🌊 Reactive agent-based market + realism evaluation (`npm run eval:market`)
+- [x] 🏭 Scenario factory · 7 playable days · searchable library
+- [x] 🏆 Dashboard, profile and achievements, settings, opt-in leaderboard, daily challenge and streaks, portfolio mode
+- [x] 📚 Ledger: 24 written lessons, 10 drills, 5 chart patterns, 5 trader profiles
+- [x] 🔬 Study tooling: consent screen, 2- or 3-arm assignment, pre-registered analysis, simulated pilot + power estimate (`npm run study:pilot`)
+- [ ] 🔬 Run the study with real participants (`docs/STUDY.md`)
+- [ ] ✅ Human review of the AI-drafted headlines in each factory scenario's `REVIEW.md`
 
 <br />
 
