@@ -48,16 +48,18 @@ export function NewsDropOverlay() {
     <AnimatePresence>
       {visible && (
         <motion.div
-          initial={{ opacity: 0, y: -50, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -50, scale: 0.96 }}
+          // x: '-50%' lives in the animation: Framer Motion's y/scale would otherwise
+          // replace a style transform, leaving the banner off-centre over the right rail.
+          initial={{ opacity: 0, x: '-50%', y: -50, scale: 0.96 }}
+          animate={{ opacity: 1, x: '-50%', y: 0, scale: 1 }}
+          exit={{ opacity: 0, x: '-50%', y: -50, scale: 0.96 }}
           transition={{ type: 'spring', damping: 26, stiffness: 280 }}
           style={{
             position: 'fixed',
             top: '88px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: 'min(640px, 90vw)',
+            // Centred over the chart column (the right rail is 320px), so it never covers the rail's tabs.
+            left: 'calc((100vw - 320px) / 2)',
+            width: 'min(640px, calc(100vw - 360px))',
             background: 'linear-gradient(180deg, #0A0A0A 0%, #000000 100%)',
             border: `2px solid ${visible.severity === 'critical' ? '#FF1F1F' : '#FF1F1F'}`,
             borderRadius: '10px',

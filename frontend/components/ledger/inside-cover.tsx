@@ -13,7 +13,7 @@ export function InsideCover({ onContinue }: InsideCoverProps = {}) {
   const { user } = useUser()
   const progress = useProgress()
   const firstName = progress.settings.displayName || user?.firstName || 'Trader'
-  const tier = (user?.stats?.knowledgeLevel || 'Strategist').toUpperCase()
+  const tier = (user?.stats?.knowledgeLevel || 'Level not set').toUpperCase()
 
   // Real numbers from the progress record (lib/progress). They used to be hard-coded mocks.
   const { stats: st, level, streak, data } = progress

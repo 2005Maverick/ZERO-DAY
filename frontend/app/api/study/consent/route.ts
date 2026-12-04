@@ -13,7 +13,7 @@ async function user() {
 }
 
 export async function GET() {
-  if (DEMO_MODE) return NextResponse.json({ success: false, error: 'demo_mode' }, { status: 409 })
+  if (DEMO_MODE) return NextResponse.json({ success: false, error: 'demo_mode', data: null }, { status: 200 })
   const { supabase, id } = await user()
   if (!id) return NextResponse.json({ success: false, error: 'not signed in' }, { status: 401 })
   const { data, error } = await supabase.from('profiles').select('consent_at, consent_version').maybeSingle()

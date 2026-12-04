@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { NavigationProvider } from '@/lib/contexts/navigation-context'
 import { UserProvider } from '@/lib/contexts/user-context'
+import { PreferenceEffects } from '@/components/app/preference-effects'
 import { ToastProvider } from '@/lib/contexts/toast-context'
 import { LoadingProvider } from '@/lib/contexts/loading-context'
 import { TracerProvider } from '@/lib/behavior/tracer'
@@ -124,6 +125,7 @@ export default function RootLayout({
             <ToastProvider>
               <LoadingProvider>
                 <NavigationProvider>
+                  <PreferenceEffects />
                   {children}
                   <HelpChatWidget/>
                 </NavigationProvider>

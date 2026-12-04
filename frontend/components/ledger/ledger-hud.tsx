@@ -27,7 +27,7 @@ export function LedgerHud({ totalCases, currentCase }: LedgerHudProps) {
   }, [])
 
   const firstName = user?.firstName || 'Trader'
-  const tier = user?.stats?.knowledgeLevel || 'Strategist'
+  const tier = user?.stats?.knowledgeLevel || 'Level not set'
   const { stats: st, level } = useProgress()
   const summary = st.sessions ? `Lv ${level.level} · ${st.sessions} session${st.sessions === 1 ? '' : 's'}` : `Lv ${level.level} · no sessions yet`
 
