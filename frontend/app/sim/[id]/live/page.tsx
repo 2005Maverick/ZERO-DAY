@@ -12,6 +12,7 @@ import { LiveTutorial } from '@/components/live/live-tutorial'
 import { LiveCoachPrompts } from '@/components/live/live-coach-prompts'
 import { TraceBridge } from '@/lib/behavior/trace-bridge'
 import { LiveAgents } from '@/components/live/live-agents'
+import { LiveDirector } from '@/components/live/live-director'
 import {
   NewsDropOverlay, CircuitBreakerOverlay, EndOfDayModal,
   OrderTypeCoach, SizingCoach,
@@ -25,6 +26,7 @@ export default function LiveRoomPage({ params }: { params: Promise<{ id: string 
     <LiveSessionProvider scenarioId={id}>
       <TraceBridge />
       <LiveAgents />
+      <LiveDirector />
       <LiveRoomShell />
     </LiveSessionProvider>
   )
