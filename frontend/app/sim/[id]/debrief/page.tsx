@@ -12,6 +12,7 @@ import type { ArchetypeCard, BehaviorProfile, DebriefResponse, Mistake, TraceEve
 import { SCENARIOS, DEFAULT_SCENARIO } from '@/lib/engine/scenarios'
 import { formatMoney, signedMoney, clockAt, type MarketSpec } from '@/lib/engine/markets'
 import { DirectorPanel, CurriculumPanel } from '@/components/debrief/agent-panels'
+import { DebriefComparison } from '@/components/debrief/debrief-comparison'
 import { saveLastArchetype } from '@/lib/director/storage'
 
 type LoadState = 'loading' | 'no-data' | 'computing' | 'streaming' | 'ready' | 'fallback'
@@ -135,6 +136,7 @@ export default function DebriefPage({ params }: { params: Promise<{ id: string }
         {/* ADR-017: what the Director targeted, and the Curriculum agent's next steps */}
         <DirectorPanel scenarioId={id} clock={m => clockAt(m, market)}/>
         <CurriculumPanel events={events}/>
+        <DebriefComparison scenarioId={id}/>
 
         {/* CROSS-FLOW — refresh in academy */}
         <AcademyRefreshPanel mistakes={mistakes} router={router}/>

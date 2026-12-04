@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ILLUSTRATIVE_LABEL, type DirectorPlan } from './index'
+import { loadProgress, updateSettings, PROGRESS_KEY } from '@/lib/progress/store'
 
 // Browser storage for the Director (ADR-017): the on/off switch, the plan of the
 // session just played (for the debrief), and the last archetype (an input to the
@@ -12,12 +13,25 @@ const ARCHETYPE_KEY = 'zdm-last-archetype'
 
 const ls = (): Storage | null => (typeof window === 'undefined' ? null : window.localStorage)
 
-/** On by default; the player can switch it off on the debrief page. */
+/**
+ * On by default. One switch for the whole app: it is the Settings page's
+ * "Director agent" toggle (lib/progress settings); the debrief's switch writes the same value.
+ */
 export function directorEnabled(): boolean {
-  return ls()?.getItem(ENABLED_KEY) !== 'off'
+  const store = ls()
+  if (!store) return true
+  if (store.getItem(ENABLED_KEY) === 'off') {           // migrate the old separate switch once
+    try { store.setItem(PROGRESS_KEY, JSON.stringify(updateSettings(loadProgress(store), { directorEnabled: false }))); store.removeItem(ENABLED_KEY) } catch { /* keep reading below */ }
+  }
+  return loadProgress(store).settings.directorEnabled
 }
 export function setDirectorEnabled(on: boolean): void {
-  try { ls()?.setItem(ENABLED_KEY, on ? 'on' : 'off') } catch (err) { console.warn('[director] could not save the switch:', err) }
+  try {
+    const store = ls()
+    if (!store) return
+    store.setItem(PROGRESS_KEY, JSON.stringify(updateSettings(loadProgress(store), { directorEnabled: on })))
+    window.dispatchEvent(new Event('zdm-progress-changed'))
+  } catch (err) { console.warn('[director] could not save the switch:', err) }
 }
 
 const StoredPlan = z.object({
