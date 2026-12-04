@@ -66,7 +66,7 @@ export function MistakesList({ mistakes }: Props) {
           fontSize: '12px',
           color: '#ef4444',
         }}>
-          Total cost: −₹{totalCost.toLocaleString('en-IN')}
+          Total cost: −₹{Math.round(totalCost).toLocaleString('en-IN')}
         </div>
       </div>
 
@@ -124,7 +124,7 @@ export function MistakesList({ mistakes }: Props) {
                 color: '#ef4444',
                 flexShrink: 0,
               }}>
-                −₹{Math.abs(mistake.costRupees).toLocaleString('en-IN')}
+                −₹{Math.round(Math.abs(mistake.costRupees)).toLocaleString('en-IN')}
               </div>
             )}
           </motion.div>

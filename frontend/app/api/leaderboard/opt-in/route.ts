@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { DEMO_MODE } from '@/lib/auth/demo'
 import { setOptIn, type Rpc } from '@/lib/community/leaderboard'
 
-// Opt in or out of the leaderboard (migration 20261204090000). Written by Claude (2026-12-04).
+// Opt in or out of the leaderboard (migration 20261204093000). Written by Claude (2026-12-04).
 export async function POST(req: Request) {
   if (DEMO_MODE) return NextResponse.json({ success: false, error: 'demo_mode' }, { status: 409 })
   const supabase = await createClient()

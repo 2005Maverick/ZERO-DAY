@@ -133,7 +133,7 @@ export function RebalanceModal({ event, stocks, currentAllocations, totalValue, 
                   style={{ flex: 1, accentColor: impactColor }}
                 />
                 <div style={{ width: '72px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', fontSize: '12px', color: '#f1f5f9' }}>
-                  ₹{alloc.toLocaleString('en-IN')}
+                  ₹{Math.round(alloc).toLocaleString('en-IN')}
                 </div>
               </div>
             )
@@ -142,7 +142,7 @@ export function RebalanceModal({ event, stocks, currentAllocations, totalValue, 
 
         {remaining !== 0 && (
           <div style={{ fontSize: '12px', color: remaining > 0 ? '#eab308' : '#ef4444', marginBottom: '12px', fontFamily: 'var(--font-inter)', textAlign: 'center' }}>
-            {remaining > 0 ? `₹${remaining.toLocaleString('en-IN')} unallocated (held as cash)` : `Over-allocated by ₹${Math.abs(remaining).toLocaleString('en-IN')}`}
+            {remaining > 0 ? `₹${Math.round(remaining).toLocaleString('en-IN')} unallocated (held as cash)` : `Over-allocated by ₹${Math.round(Math.abs(remaining)).toLocaleString('en-IN')}`}
           </div>
         )}
 

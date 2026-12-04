@@ -18,6 +18,11 @@ export default function PlaylistDetailPage({ params }: { params: Promise<{ slug:
   const game = getGame(slug)
   const [showGame, setShowGame] = useState(false)
 
+  // ADR-017: the Curriculum agent links drills as /academy/<slug>?drill=1 (opens the mini-game).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('drill') === '1') setShowGame(true)
+  }, [])
+
   useEffect(() => {
     if (playlist) {
       track('academy_playlist_opened', 0, {

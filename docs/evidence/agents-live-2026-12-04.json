@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-04",
+  "server": "next dev (demo mode, local)",
+  "portfolioFeedbackBadBody": {
+    "status": 400,
+    "error": "Invalid request to portfolio-feedback: runResult: Invalid input: expected object, received undefined"
+  },
+  "demoPipeline": {
+    "status": 200,
+    "ms": 5721,
+    "path": "monitor_only",
+    "audited": false,
+    "feedback": {
+      "message": "You just bought a larger position in TCS right after a loss on INDIGO, which is a classic revenge trade. This pattern can quickly amplify losses because you’re chasing a win without a plan. Try pausing for a minute, writing down why you’re buying, and consider a smaller size instead of doubling up.",
+      "severity": "warning",
+      "question": "What would you write down as your reason for buying TCS before you act?"
+    }
+  },
+  "supervisor": [
+    {
+      "status": 200,
+      "ms": 1163,
+      "routedTo": "tutor",
+      "fallback": false,
+      "reply": "**VWAP (Volume‑Weighted Average Price)** is the average price of a security over a trading period, weighted by the volume traded at each price level. It shows the true cost of buying or selling throughout the day and is often used as a benchmark for intraday trading performance."
+    },
+    {
+      "status": 200,
+      "ms": 389,
+      "routedTo": "debrief",
+      "fallback": false,
+      "reply": "You finished with a return of -2.4%. The most frequent pattern was panic sell, occurring twice. Next, practice staying calm and avoiding those panic sells."
+    }
+  ],
+  "debate": {
+    "status": 200,
+    "ms": 6293,
+    "path": "template",
+    "verdictSource": "standard",
+    "usage": {
+      "promptTokens": 4100,
+      "completionTokens": 897,
+      "latencyMs": 4923
+    },
+    "notes": [
+      "bull opening failed (error: rate_limited: All 1 Groq keys returned 429: Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_[redacted]` service tier `on_de); standard case used",
+      "bear opening failed (error: rate_limited: All 1 Groq keys returned 429: Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_[redacted]` service tier `on_de); standard case used",
+      "round 2 bull rebuttal failed (invalid_output); skipped",
+      "round 2 bear rebuttal failed (invalid_output); skipped",
+      "judge failed (invalid_output); template verdict used"
+    ],
+    "transcript": [
+      {
+        "round": 1,
+        "side": "bull",
+        "kind": "opening",
+        "text": "Standard bull case (the AI side was unavailable): the reason you bought may still hold, and selling only because the price moved locks in the move. Check whether anything in your original thesis has changed.",
+        "source": "standard"
+      },
+      {
+        "round": 1,
+        "side": "bear",
+        "kind": "opening",
+        "text": "Standard bear case (the AI side was unavailable): a position is a fresh decision every minute. If you would not buy it at this price today, holding it is the same bet. Check how much of your account it puts at risk.",
+        "source": "standard"
+      }
+    ],
+    "verdict": {
+      "verdict": "balanced",
+      "summary": "The judge was unavailable, so no side is scored. Compare the two cases above: which one rests on evidence from the market data, and which on hope or fear?",
+      "strongestBull": "See the bull case above.",
+      "strongestBear": "See the bear case above.",
+      "watch": "Whether the reason you opened the position still holds.",
+      "question": "If you had no position, would you open this one now?"
+    }
+  }
+}

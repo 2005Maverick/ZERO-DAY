@@ -16,6 +16,7 @@ import { LiveAgents } from '@/components/live/live-agents'
 import { ProgressRecorder } from '@/components/progress/progress-recorder'
 import { ConsentGate } from '@/components/app/consent-gate'
 import { MarketModeChooser } from '@/components/live/market-mode'
+import { LiveDirector } from '@/components/live/live-director'
 import {
   NewsDropOverlay, CircuitBreakerOverlay, EndOfDayModal,
   OrderTypeCoach, SizingCoach,
@@ -36,6 +37,7 @@ export default function LiveRoomPage({ params, searchParams }: {
       <TraceBridge />
       <LiveAgents />
       <ProgressRecorder />
+      <LiveDirector />
       <LiveRoomShell />
     </LiveSessionProvider>
     </ConsentGate>

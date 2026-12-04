@@ -8,6 +8,10 @@ import { PIPELINE_BUDGET } from '@/lib/agents/budgets'
 import { runResearch } from '@/lib/agents/research/research'
 import { runCoach } from '@/lib/agents/coach/coach'
 import { handlePipelineRequest } from '@/lib/agents/pipeline-request'
+import { handleDemoPipelineRequest, routePipelineRequest } from '@/lib/agents/pipeline-demo'
+import { createMemoryLimiter } from '@/lib/agents/memory-limiter'
+import { QUOTAS } from '@/lib/db/quota'
+import { clientKey, demoAgentsEnabled } from '@/lib/auth/demo-agents'
 import type { JournalEntry } from '@/lib/session/journal'
 import type { Action } from '@/lib/engine/live-reducer'
 
@@ -18,13 +22,37 @@ export const maxDuration = 30
 const groqKeys = () =>
   Object.keys(process.env).filter(k => /^GROQ_API_KEY_\d+$/.test(k)).sort().map(k => process.env[k]!).filter(Boolean)
 
-export async function POST(req: Request) {
-  const supabase = await createClient()   // the user's own client: reads are RLS-scoped to them
+// ADR-017: local demo mode only (never production); same hourly allowance as a signed-in user.
+const demoLimiter = createMemoryLimiter({ max: QUOTAS.pipeline.max, windowMs: QUOTAS.pipeline.windowSeconds * 1000 })
+
+function modelCaller(): ModelCaller {
   const keys = groqKeys()
   // No key configured: the agents fail cleanly and the user still gets the template feedback.
-  const model: ModelCaller = keys.length
+  return keys.length
     ? withRetry(createGroqCaller({ keys }))
     : async () => { throw new ModelCallError('http', 'No GROQ_API_KEY_* is configured on the server', 500) }
+}
+
+export async function POST(req: Request) {
+  return routePipelineRequest(req, {
+    demoEnabled: demoAgentsEnabled(),
+    demo: body => {
+      const model = modelCaller()
+      return handleDemoPipelineRequest(body, {
+        research: (input, ctx) => runResearch(input, { model, ctx }),
+        coach: input => runCoach(input, { model }),
+        budget: PIPELINE_BUDGET,
+        limiter: demoLimiter,
+        clientKey: clientKey(req),
+      })
+    },
+    signedIn: signedInPipeline,
+  })
+}
+
+async function signedInPipeline(req: Request) {
+  const supabase = await createClient()   // the user's own client: reads are RLS-scoped to them
+  const model = modelCaller()
 
   return handlePipelineRequest(req, {
     async userId() {

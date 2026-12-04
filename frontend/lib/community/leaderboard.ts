@@ -1,6 +1,6 @@
 // ============================================================================
 // Request handling for the leaderboard and "how others did" (migration
-// 20261204090000). Pure: the database call is injected, so it is unit-tested
+// 20261204093000). Pure: the database call is injected, so it is unit-tested
 // without Supabase. The routes in app/api are thin wrappers.
 // Written by Claude (2026-12-04).
 // ============================================================================

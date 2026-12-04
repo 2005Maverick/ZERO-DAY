@@ -7,6 +7,8 @@ import 'server-only'
 export const QUOTAS = {
   /** coach pipeline runs: each is up to ~8k tokens (Research + Coach) */
   pipeline: { max: 40, windowSeconds: 3600 },
+  /** "Challenge my position" debates (ADR-017): up to ~15k tokens each (2 openings, rebuttals, judge) */
+  debate: { max: 10, windowSeconds: 3600 },
   /** V1 ORUS routes (help chat, tutor, debrief, …) */
   'v1-ai': { max: 60, windowSeconds: 3600 },
 } as const

@@ -11,6 +11,7 @@ import { PATTERN_LABELS } from '@/lib/monitor/templates'
 import type { DetectedEvent } from '@/lib/monitor/monitor'
 import { createClient } from '@/lib/supabase/client'
 import { STUDY_MODE, studyCondition } from '@/lib/study/condition'
+import { DEMO_MODE } from '@/lib/auth/demo'
 
 // ============================================================================
 // The live room's agents (ADR-002/005/008): session sync + the decision coach.
@@ -33,7 +34,10 @@ export function LiveAgents() {
   // Refs so the coalescer (created once) always sees current values.
   const syncRef = useRef(sync)
   const statusRef = useRef(state.status)
+  const journalRef = useRef(journal)
+  const scenarioRef = useRef(state.scenarioId)
   useEffect(() => { syncRef.current = sync }, [sync])
+  useEffect(() => { journalRef.current = journal; scenarioRef.current = state.scenarioId }, [journal, state.scenarioId])
   useEffect(() => { statusRef.current = state.status }, [state.status])
 
   // 5.4 study mode: the control group plays without coach feedback (docs/STUDY.md).
@@ -56,6 +60,8 @@ export function LiveAgents() {
         fetch: (...args) => fetch(...args),
         sleep: ms => new Promise(r => setTimeout(r, ms)),
         now: () => Date.now(),
+        // ADR-017: local demo mode sends the journal; the server refuses it outside a non-production build.
+        demo: DEMO_MODE ? { scenarioId: scenarioRef.current, journal: () => journalRef.current } : undefined,
       }),
       onResult: (result, event) => setCard(c => (c && c.event.actionSeq > event.actionSeq ? c : { event, result })),
       onError: (err, event) => console.warn('[coach] feedback failed for', event.kind, err),

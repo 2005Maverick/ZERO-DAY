@@ -87,3 +87,30 @@ describe('describeSource', () => {
     expect(describeSource({ kind: 'local', reason: 'not_signed_in' })).toMatch(/sign in/)
   })
 })
+
+describe('requestFeedback in local demo mode (ADR-017)', () => {
+  const demo = { scenarioId: 'COV-20', journal: () => session.entries }
+
+  it('no sync + demo: sends the journal up to the action and shows AI feedback labelled "demo mode, not saved"', async () => {
+    const { d, requests } = deps({ sync: null, demo, responses: [Response.json({ pipelineId: 'p', path: 'full', feedback, event: null, audited: false, demo: true })] })
+    const r = await requestFeedback(event, d)
+    expect(r.source).toEqual({ kind: 'server', path: 'full', demo: true })
+    expect(describeSource(r.source)).toBe('AI coach · with market research · demo mode, not saved')
+    const sent = requests[0] as { demo: boolean; journal: { seq: number }[]; actionSeq: number }
+    expect(sent.demo).toBe(true)
+    expect(sent.journal.at(-1)!.seq).toBe(event.actionSeq)   // nothing after the decision is sent
+  })
+
+  it('a server that refuses demo agents (401, e.g. a production build) → standard feedback', async () => {
+    const { d } = deps({ sync: null, demo, responses: [Response.json({ error: 'not signed in' }, { status: 401 })] })
+    expect((await requestFeedback(event, d)).source).toEqual({ kind: 'local', reason: 'not_signed_in' })
+  })
+
+  it('429 → rate_limited; network error → network; no demo deps → not_signed_in without a request', async () => {
+    expect((await requestFeedback(event, deps({ sync: null, demo, responses: [Response.json({}, { status: 429 })] }).d)).source).toEqual({ kind: 'local', reason: 'rate_limited' })
+    expect((await requestFeedback(event, deps({ sync: null, demo, responses: [new Error('offline')] }).d)).source).toEqual({ kind: 'local', reason: 'network' })
+    const none = deps({ sync: null })
+    expect((await requestFeedback(event, none.d)).source).toEqual({ kind: 'local', reason: 'not_signed_in' })
+    expect(none.requests).toEqual([])
+  })
+})

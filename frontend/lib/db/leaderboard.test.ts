@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { createTestDb, USER_A as A, USER_B as B } from '@/test/pglite'
 
-// Migration 20261204090000_leaderboard.sql: opt-in leaderboard + anonymous outcomes.
+// Migration 20261204093000_leaderboard.sql: opt-in leaderboard + anonymous outcomes.
 let t: Awaited<ReturnType<typeof createTestDb>>
 const EXTRA = ['c', 'd', 'e', 'f'].map(x => `00000000-0000-4000-8000-00000000000${x}`)
 

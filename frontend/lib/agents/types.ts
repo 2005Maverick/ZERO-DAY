@@ -96,7 +96,7 @@ export interface RawToolCall {
 // ─── Agents ─────────────────────────────────────────────────
 
 /** Runtime list (the database CHECK constraints are tested against it). */
-export const AGENT_NAMES = ['monitor', 'research', 'coach'] as const
+export const AGENT_NAMES = ['monitor', 'research', 'coach', 'bull', 'bear', 'judge'] as const   // bull/bear/judge: the debate (ADR-017)
 export type AgentName = (typeof AGENT_NAMES)[number]
 
 export interface AgentLimits {

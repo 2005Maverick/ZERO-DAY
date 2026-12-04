@@ -89,19 +89,19 @@ export function AllocationPanel({ scenario, pendingAllocations, onSetAllocation,
           <div>
             <div style={{ fontSize: '11px', color: '#475569', fontFamily: 'var(--font-inter)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Total Capital</div>
             <div style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, fontSize: '20px', color: '#f1f5f9' }}>
-              ₹{scenario.startingCapital.toLocaleString('en-IN')}
+              ₹{Math.round(scenario.startingCapital).toLocaleString('en-IN')}
             </div>
           </div>
           <div>
             <div style={{ fontSize: '11px', color: '#475569', fontFamily: 'var(--font-inter)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Allocated</div>
             <div style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, fontSize: '20px', color: '#22c55e' }}>
-              ₹{totalAllocated.toLocaleString('en-IN')}
+              ₹{Math.round(totalAllocated).toLocaleString('en-IN')}
             </div>
           </div>
           <div>
             <div style={{ fontSize: '11px', color: '#475569', fontFamily: 'var(--font-inter)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Remaining</div>
             <div style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, fontSize: '20px', color: remaining > 0 ? '#eab308' : '#22c55e' }}>
-              ₹{remaining.toLocaleString('en-IN')}
+              ₹{Math.round(remaining).toLocaleString('en-IN')}
             </div>
           </div>
 

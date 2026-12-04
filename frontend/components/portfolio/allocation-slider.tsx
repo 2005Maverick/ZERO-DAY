@@ -80,7 +80,7 @@ export function AllocationSlider({ stock, allocated, totalCapital, onChange }: P
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, fontSize: '16px', color: allocated > 0 ? '#f1f5f9' : '#475569' }}>
-            ₹{allocated.toLocaleString('en-IN')}
+            ₹{Math.round(allocated).toLocaleString('en-IN')}
           </div>
           <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px', color: '#475569' }}>
             ≈ {shares} shares

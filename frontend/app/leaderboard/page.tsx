@@ -1,7 +1,7 @@
 'use client'
 
 // Leaderboard (Feb user-flow screen 10). Global rankings come from the database
-// (opt-in only, migration 20261204090000) and need sign-in. Ranked by the best
+// (opt-in only, migration 20261204093000) and need sign-in. Ranked by the best
 // gap to buy-and-hold on full-day sessions, so it rewards beating the market on
 // the same day, not just a lucky up-day. Your own bests on this device are always
 // shown. Written by Claude (2026-12-04).
