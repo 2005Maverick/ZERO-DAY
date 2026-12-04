@@ -1,6 +1,7 @@
 'use client'
 
-import { use, useState, useEffect } from 'react'
+import { use, useState, useEffect, useRef } from 'react'
+import { useProgress } from '@/lib/progress/use-progress'
 import { useRouter, notFound } from 'next/navigation'
 import { SCENARIOS } from '@/lib/engine/scenarios'
 import { LiveSessionProvider, useLiveSession } from '@/lib/contexts/live-session-context'
@@ -40,6 +41,15 @@ function LiveRoomShell() {
   const [sizingCoach, setSizingCoach] = useState(false)
   const { state, dispatch, resumedAt, discardSaved, clock, market } = useLiveSession()
   const [resumeNotice, setResumeNotice] = useState(false)
+
+  // Settings → default speed: applied once when a new session starts.
+  const { settings, loaded } = useProgress()
+  const speedApplied = useRef(false)
+  useEffect(() => {
+    if (!loaded || speedApplied.current || !state.started || resumedAt !== null) return
+    speedApplied.current = true
+    if (settings.defaultSpeed !== state.speed) dispatch({ type: 'SET_SPEED', speed: settings.defaultSpeed })
+  }, [loaded, settings.defaultSpeed, state.started, state.speed, resumedAt, dispatch])
 
   // A session restored after a refresh skips the walkthrough and waits, paused.
   useEffect(() => {

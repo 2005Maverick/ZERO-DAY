@@ -1,7 +1,8 @@
 'use client'
 
 import { usePathname, useRouter } from 'next/navigation'
-import { BookOpen, Library, Activity, BarChart3, Home, TrendingUp } from 'lucide-react'
+import { BookOpen, Library, Activity, BarChart3, Home, TrendingUp, LayoutDashboard, Trophy, User, Settings } from 'lucide-react'
+import { useProgress } from '@/lib/progress/use-progress'
 
 interface NavItem {
   label: string
@@ -12,11 +13,13 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { label: 'Home',     href: '/',                       icon: Home,      match: p => p === '/' },
+  { label: 'Dashboard', href: '/dashboard',             icon: LayoutDashboard, match: p => p.startsWith('/dashboard') },
   { label: 'Academy',  href: '/academy',                icon: BookOpen,  match: p => p.startsWith('/academy') },
   { label: 'Ledger',   href: '/ledger',                 icon: Library,   match: p => p.startsWith('/ledger') },
   { label: 'Scenarios', href: '/scenarios',             icon: Activity,  match: p => p.startsWith('/scenarios') || p.includes('/live') },
   { label: 'Debrief',  href: '/sim/COV-20/debrief',     icon: BarChart3, match: p => p.includes('/debrief') },
   { label: 'Progress', href: '/progress',               icon: TrendingUp, match: p => p.startsWith('/progress') },
+  { label: 'Leaderboard', href: '/leaderboard',         icon: Trophy,    match: p => p.startsWith('/leaderboard') },
 ]
 
 interface Props {
@@ -27,6 +30,10 @@ interface Props {
 export function GlobalNav({ accent = 'D4A04D', variant = 'glass' }: Props) {
   const pathname = usePathname() ?? '/'
   const router = useRouter()
+  // Debrief opens the day you last finished (it was hard-wired to COV-20).
+  const { sessions } = useProgress()
+  const lastScenario = sessions.at(-1)?.result.scenarioId ?? 'COV-20'
+  const hrefOf = (item: NavItem) => (item.label === 'Debrief' ? `/sim/${lastScenario}/debrief` : item.href)
 
   return (
     <nav style={{
@@ -67,7 +74,7 @@ export function GlobalNav({ accent = 'D4A04D', variant = 'glass' }: Props) {
           return (
             <button
               key={item.href}
-              onClick={() => router.push(item.href)}
+              onClick={() => router.push(hrefOf(item))}
               style={{
                 display: 'flex', alignItems: 'center', gap: '7px',
                 padding: '8px 14px',
@@ -99,14 +106,16 @@ export function GlobalNav({ accent = 'D4A04D', variant = 'glass' }: Props) {
         })}
       </div>
 
-      {/* RIGHT — current section indicator */}
-      <div style={{
-        fontFamily: 'var(--font-jetbrains), monospace',
-        fontSize: '10px',
-        color: `#${accent}99`,
-        letterSpacing: '0.16em', textTransform: 'uppercase',
-      }}>
-        {NAV.find(n => n.match(pathname))?.label ?? 'Loading'}
+      {/* RIGHT — profile and settings */}
+      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+        {([['/profile', User, 'Profile'], ['/settings', Settings, 'Settings']] as const).map(([href, Icon, name]) => (
+          <button key={href} aria-label={name} title={name} data-testid={`nav-${name.toLowerCase()}`} onClick={() => router.push(href)} style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center', width: 30, height: 30, borderRadius: 6, cursor: 'pointer',
+            border: `1px solid ${pathname.startsWith(href) ? `#${accent}88` : 'rgba(255,255,255,0.08)'}`,
+            background: pathname.startsWith(href) ? `rgba(${rgb(accent)}, 0.12)` : 'transparent',
+            color: pathname.startsWith(href) ? `#${accent}` : '#909090',
+          }}><Icon size={13}/></button>
+        ))}
       </div>
     </nav>
   )

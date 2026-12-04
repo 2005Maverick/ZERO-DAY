@@ -121,6 +121,11 @@ export function recordSession(p: ProgressData, rec: SessionRecord, now: Date): P
   return withActivity({ ...p, sessions }, now)
 }
 
+/** Marks today active without recording anything else (e.g. a finished portfolio run). */
+export function recordActivity(p: ProgressData, now: Date): ProgressData {
+  return withActivity(p, now)
+}
+
 export function markCaseRead(p: ProgressData, id: string, now: Date): ProgressData {
   return withActivity({ ...p, casesRead: addUnique(p.casesRead, id) }, now)
 }
