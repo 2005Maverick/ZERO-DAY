@@ -60,9 +60,11 @@ describe('runFactory: dry run, end to end', async () => {
     fs.mkdirSync(dir, { recursive: true })
     const file = path.join(dir, 'manifest.ts')
     // The generated file imports '../manifest' (a type only) and '@/lib/engine/markets'.
-    fs.writeFileSync(file, renderManifest(m, { eventName: 'x', modelId: 'scripted', generatedOn: '2026-12-04' }))
+    // Hints are added by a reviewer, but must survive a re-render too.
+    const withHints = { ...m, hints: { NASDAQ: { lowAt: [1, 30] as [number, number] }, NFLX: { highAt: [0, 5] as [number, number], lowAt: [200, 380] as [number, number] } } }
+    fs.writeFileSync(file, renderManifest(withHints, { eventName: 'x', modelId: 'scripted', generatedOn: '2026-12-04' }))
     const mod = await import(/* @vite-ignore */ file)
-    expect(mod.NFLX19_MANIFEST).toEqual(m)
+    expect(mod.NFLX19_MANIFEST).toEqual(withHints)
   })
   afterAll(() => fs.rmSync(path.join(__dirname, '__generated_test__'), { recursive: true, force: true }))
 

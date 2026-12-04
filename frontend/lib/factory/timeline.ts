@@ -37,7 +37,8 @@ const SYSTEM = [
   '  If you are not sure something happened, leave it out.',
   '- timing "exact" ONLY when the minute is documented (the opening bell, a scheduled release). Otherwise "approximate".',
   `- You may add up to ${MAX_ILLUSTRATIVE} invented filler items (rumours, pundit opinions, social-media chatter) to train the player to ignore noise: set illustrative = true and classification = "noise".`,
-  '- Market-move headlines must match the real numbers given; before the last hour of the session never state or imply the closing level, and never "worst/best/biggest day".',
+  '- Market-move headlines must match the real numbers given; before the last hour of the session never quote the day\'s high, low or close, never state or imply the closing level, and never "worst/best/biggest day".',
+  '- At most two headlines about the opening moves; do not restate the numbers for every stock. Prefer the news that DROVE the day (announcements, statements, central-bank or government action) over price recaps.',
   '- impacts: optional, only for stocks in the scenario, as fractions (-0.02 = -2%).',
   '- claimsToVerify: list every factual claim a human should check against a primary source (times, quotes, numbers, who said what).',
 ].join('\n')
@@ -50,6 +51,7 @@ export const TIMELINE_WRITER: StructuredCall<TimelineInput, TimelineDraft> = {
     `Session: ${clockAt(0, i.market)}–${clockAt(i.market.sessionMinutes, i.market)} ${i.market.tz} (local exchange time).`,
     `Morning briefing the player already has: ${i.spec.briefing}`,
     `Stocks (use these symbols in impacts): ${i.spec.stocks.map(s => s.symbol).join(', ')}.`,
+    `Stock prices are in ${i.market.currency} (${i.market.currencySymbol}); index values are points.`,
     'The REAL daily numbers (for your consistency only; the close is not known until the end):',
     describeDay(i),
     'Reply with the JSON object only.',

@@ -26,6 +26,12 @@ describe('leakProblems: outcome language and the day\'s real closing prices', ()
     expect(leakProblems('FTSE trades at 6,138.69', { closes: [6138.69], highs: [], lows: [] })[0]).toMatch(/real closing/)
   })
 
+  it('flags a quoted high or low, unless it is also an open (known at the bell)', () => {
+    const facts = { closes: [], highs: [4.5755], lows: [1.31], opens: [1.31] }
+    expect(leakProblems('HSBC rebounds to 4.5755', facts)).not.toEqual([])
+    expect(leakProblems('Barclays opens at 1.31', facts)).toEqual([])
+  })
+
   it.each([
     'GameStop closed yesterday at $147.98, up from under $20 at the start of the month',
     'Markets open slightly higher; traders watch the GST Council meeting',
@@ -38,7 +44,7 @@ describe('leakProblems: outcome language and the day\'s real closing prices', ()
   it.each([[TAX19_MANIFEST, tax19Daily], [ELEC24_MANIFEST, elec24Daily], [GME21_MANIFEST, gme21Daily]] as const)('accepts the hand-written %s briefing and pre-last-hour headlines', (m, daily) => {
     const facts = outcomeFacts(daily)
     expect(leakProblems(m.briefing, facts)).toEqual([])
-    for (const x of m.news.filter(n => n.fireAt < m.market.sessionMinutes - 60)) expect([x.id, leakProblems(x.headline, facts, ['close'])]).toEqual([x.id, []])
+    for (const x of m.news.filter(n => n.fireAt < m.market.sessionMinutes - 60)) expect([x.id, leakProblems(x.headline, facts)]).toEqual([x.id, []])
   })
 })
 

@@ -14,6 +14,9 @@ import gme21Daily from '@/lib/data/scenarios/gme-21/daily.json'
 import tax19Vol from '@/lib/data/scenarios/tax-19/volatility.json'
 import elec24Vol from '@/lib/data/scenarios/elec-24/volatility.json'
 import gme21Vol from '@/lib/data/scenarios/gme-21/volatility.json'
+import { BRX16_MANIFEST } from '@/lib/data/scenarios/brx-16/manifest'
+import brx16Daily from '@/lib/data/scenarios/brx-16/daily.json'
+import brx16Vol from '@/lib/data/scenarios/brx-16/volatility.json'
 // factory:imports (the scenario factory, lib/factory/writer.ts, adds imports above this line)
 
 export type { ScenarioCategory } from '@/lib/data/scenarios/manifest'
@@ -80,6 +83,7 @@ export const MANIFEST_SCENARIOS: ManifestScenario[] = [
   { manifest: TAX19_MANIFEST, daily: tax19Daily as DailyFile, vol: tax19Vol },
   { manifest: ELEC24_MANIFEST, daily: elec24Daily as DailyFile, vol: elec24Vol },
   { manifest: GME21_MANIFEST, daily: gme21Daily as DailyFile, vol: gme21Vol },
+  { manifest: BRX16_MANIFEST, daily: brx16Daily as DailyFile, vol: brx16Vol },
   // factory:entries (the scenario factory adds entries above this line)
 ]
 

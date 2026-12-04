@@ -32,11 +32,12 @@ function numbersIn(text: string): number[] {
   return [...text.matchAll(/(?<![\w.])\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.])\d+(?:\.\d+)?/g)].map(m => Number(m[0].replace(/,/g, '')))
 }
 
-export interface OutcomeFacts { closes: number[]; highs: number[]; lows: number[] }
+/** The day's real numbers. `opens` are known at the bell, so quoting one is never a leak. */
+export interface OutcomeFacts { closes: number[]; highs: number[]; lows: number[]; opens?: number[] }
 
-export function outcomeFacts(daily: { bars: Record<string, { close: number; high: number; low: number }> }): OutcomeFacts {
+export function outcomeFacts(daily: { bars: Record<string, { open: number; close: number; high: number; low: number }> }): OutcomeFacts {
   const bars = Object.values(daily.bars)
-  return { closes: bars.map(b => b.close), highs: bars.map(b => b.high), lows: bars.map(b => b.low) }
+  return { closes: bars.map(b => b.close), highs: bars.map(b => b.high), lows: bars.map(b => b.low), opens: bars.map(b => b.open) }
 }
 
 const sameNumber = (a: number, b: number) => Math.abs(a - b) < 0.005 || (b >= 1000 && Math.round(a) === Math.round(b) && Number.isInteger(a))
@@ -54,7 +55,8 @@ export function leakProblems(text: string, facts?: OutcomeFacts, which: ('close'
   if (facts) {
     const nums = numbersIn(text)
     const banned = [...(which.includes('close') ? facts.closes : []), ...(which.includes('extremes') ? [...facts.highs, ...facts.lows] : [])]
-    for (const n of nums) if (n >= 1 && banned.some(b => sameNumber(n, b))) problems.push(`quotes ${n}, one of the day's real closing/high/low prices`)
+    const opens = facts.opens ?? []
+    for (const n of nums) if (n >= 1 && banned.some(b => sameNumber(n, b)) && !opens.some(o => sameNumber(n, o))) problems.push(`quotes ${n}, one of the day's real closing/high/low prices`)
   }
   return problems
 }
@@ -123,7 +125,7 @@ export function checkTimeline(t: TimelineDraft, s: ResearchSpec, market: MarketS
     for (const x of h.impacts) if (!symbols.has(x.symbol)) p.push(`${tag}: impact on unknown symbol ${x.symbol}`)
     for (const x of h.impacts) if (Math.abs(x.pctImpact) > 0.5) p.push(`${tag}: pctImpact ${x.pctImpact} is a fraction (−0.02 = −2%), not a percentage`)
     // Before the session's last hour, nothing may say how the day ends.
-    if (at < n - 60) for (const leak of leakProblems(h.headline, facts, ['close'])) p.push(`${tag} at ${h.time} ${leak}; that is not known yet`)
+    if (at < n - 60) for (const leak of leakProblems(h.headline, facts)) p.push(`${tag} at ${h.time} ${leak}; that is not known yet`)
   }
   const invented = t.headlines.filter(h => h.illustrative).length
   if (invented > MAX_ILLUSTRATIVE) p.push(`at most ${MAX_ILLUSTRATIVE} illustrative headlines (got ${invented}); the rest must be documented facts`)
@@ -194,7 +196,7 @@ export function validateScenario(d: ScenarioDraft): Validation {
   for (const x of m.news) {
     if (!(x.fireAt >= 0 && x.fireAt < n)) errors.push(`headline ${x.id} at minute ${x.fireAt} is outside the session`)
     for (const i of x.impacts ?? []) if (!m.stocks.some(s => s.symbol === i.symbol)) errors.push(`headline ${x.id}: impact on unknown ${i.symbol}`)
-    if (x.fireAt < n - 60) for (const leak of leakProblems(x.headline, facts, ['close'])) errors.push(`headline ${x.id} (${clockAt(x.fireAt, m.market)}) ${leak}`)
+    if (x.fireAt < n - 60) for (const leak of leakProblems(x.headline, facts)) errors.push(`headline ${x.id} (${clockAt(x.fireAt, m.market)}) ${leak}`)
     if (!x.source) errors.push(`headline ${x.id} has no source label`)
     else if (x.source !== ILLUSTRATIVE_SOURCE && !/· (time approximate|\d{2}:\d{2})$/.test(x.source)) errors.push(`headline ${x.id}: source must say its time is exact or approximate`)
   }
@@ -206,6 +208,15 @@ export function validateScenario(d: ScenarioDraft): Validation {
   for (const s of m.stocks) {
     const b = d.daily.bars[s.ticker]
     if (b && b.close < 5 && b.convertedFrom === 'GBp') warnings.push(`${s.symbol} trades near ${m.market.currencySymbol}${b.close.toFixed(2)}: the UI shows 2 decimals, so small moves look coarse`)
+  }
+  for (const b of Object.values(d.daily.bars)) {
+    // Share consolidations (ratio < 1, e.g. GSK 4:5 in 2022) are not always applied to Yahoo's history the same way as splits.
+    if (b.splitFactor < 1 || !Number.isInteger(b.splitFactor)) warnings.push(`${b.ticker}: un-adjusted by ×${b.splitFactor} (${b.splits.join(', ')}); check one price against a primary source`)
+  }
+  for (const i of m.indices) {
+    const b = d.daily.bars[i.ticker]
+    // Yahoo reports some indices' open as the previous close (e.g. ^FTSE in 2016) even on a gap: the reconstruction then starts flat.
+    if (b && b.open === b.prevClose && Math.abs(b.low / b.prevClose - 1) > 0.02) warnings.push(`${i.name}: the data's open equals the previous close on a big-move day (a vendor convention, not a real flat open); set hints so the gap shows at the start`)
   }
   return { errors, warnings }
 }

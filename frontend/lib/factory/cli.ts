@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createGroqCaller } from '@/lib/agents/model'
+import { withRetry } from '@/lib/agents/retry'
 import { StageError } from './llm'
 import { runFactory, type FactoryInput } from './pipeline'
 import { isoDate, type FetchLike } from './yahoo'
@@ -64,7 +65,11 @@ export async function main(argv: string[], root = process.cwd()): Promise<number
 
   const now = new Date()
   try {
-    const result = await runFactory(args, { model: createGroqCaller({ keys }), fetchImpl: fetch as unknown as FetchLike, now, log: l => console.log(l) })
+    // An offline tool can wait out the free tier's per-minute token limit (429 + retry-after).
+    const model = withRetry(createGroqCaller({ keys }), { maxRetries: 4, baseDelayMs: 2000, maxDelayMs: 30_000, maxRetryAfterMs: 30_000 }, {
+      onRetry: ({ retry, delayMs, error }) => console.log(`    retry ${retry} in ${Math.round(delayMs / 1000)} s (${error.kind})`),
+    })
+    const result = await runFactory(args, { model, fetchImpl: fetch as unknown as FetchLike, now, log: l => console.log(l) })
     const { draft, validation, modelId } = result
     const meta: FactoryMeta = { eventName: args.eventName, modelId, generatedOn: now.toISOString().slice(0, 10) }
     for (const w of validation.warnings) console.log(`  warning: ${w}`)

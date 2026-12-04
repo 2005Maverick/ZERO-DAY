@@ -25,6 +25,7 @@ const SYSTEM = [
   '  Pick the exchange where the scenario\'s main stocks are listed (e.g. NASDAQ for Apple or Netflix).',
   '- Stocks: 4–6 large, liquid stocks that were listed on that exchange ON THAT DATE and still have Yahoo history (avoid companies later delisted or renamed).',
   '  Include the stock(s) at the centre of the event and a mix that moved differently (losers, winners, defensives).',
+  '  Where the story allows, prefer shares priced above 5 units of the currency (very low-priced shares display coarsely).',
   '- Indices: 2–3, the main market index first (e.g. "^FTSE" FTSE100, "^FTMC" FTSE250, "^GSPC" SPX, "^IXIC" NASDAQ, "^VIX" VIX, "^NSEI" NIFTY, "^BSESN" SENSEX, "^INDIAVIX" VIX).',
   '- title/subtitle/briefing are shown BEFORE the session: write them as of that morning. The briefing states what was known before the open (including overnight news and futures/pre-market moves if documented), never how the day ends, never the day\'s close or "worst/best day".',
   `- category: one of ${SCENARIO_CATEGORIES.join(', ')}. Earnings = a company results surprise; Political = elections, referendums, policy; Squeeze = short squeezes; Crash/Rally = broad market moves.`,

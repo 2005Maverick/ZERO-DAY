@@ -33,6 +33,14 @@ function renderNews(m: ScenarioManifest): string {
   }).join('\n')
 }
 
+function renderHints(m: ScenarioManifest): string {
+  const entries = Object.entries(m.hints ?? {})
+  if (!entries.length) return ''
+  const one = ([k, h]: (typeof entries)[number]) =>
+    `    ${q(k)}: { ${[h.highAt && `highAt: [${h.highAt.join(', ')}]`, h.lowAt && `lowAt: [${h.lowAt.join(', ')}]`].filter(Boolean).join(', ')} },`
+  return `  hints: {\n${entries.map(one).join('\n')}\n  },\n`
+}
+
 export function renderManifest(m: ScenarioManifest, meta: FactoryMeta): string {
   const ex = m.market.exchange
   return `import { ${ex} } from '@/lib/engine/markets'
@@ -69,7 +77,7 @@ ${m.stocks.map(s => `    { symbol: ${q(s.symbol)}, ticker: ${q(s.ticker)}, name:
   indices: [
 ${m.indices.map(i => `    { name: ${q(i.name)}, ticker: ${q(i.ticker)} },`).join('\n')}
   ],
-  news: [
+${renderHints(m)}  news: [
 ${renderNews(m)}
   ],
   circuits: [],
