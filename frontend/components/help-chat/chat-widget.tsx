@@ -127,10 +127,12 @@ export function HelpChatWidget() {
         <button
           onClick={() => setOpen(true)}
           aria-label="Open help chat"
+          title="Help (ORUS)"
           style={{
-            position: 'fixed', bottom: '24px', right: '24px', zIndex: 95,
-            display: 'flex', alignItems: 'center', gap: '8px',
-            padding: '12px 16px',
+            // A compact round button (was a wide pill that covered page buttons, e.g. a drill's "See Final").
+            position: 'fixed', bottom: '18px', right: '18px', zIndex: 95,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            width: '44px', height: '44px', padding: 0,
             background: 'linear-gradient(135deg, #D4A04D, #8B6520)',
             border: 'none', borderRadius: '999px',
             color: '#000',
@@ -144,7 +146,7 @@ export function HelpChatWidget() {
           onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)' }}
           onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)' }}
         >
-          <MessageCircle size={14}/> Help me
+          <MessageCircle size={18}/>
         </button>
       )}
 
