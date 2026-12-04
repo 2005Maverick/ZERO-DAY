@@ -1,0 +1,129 @@
+{
+  "scenarioId": "NFLX-19",
+  "date": "2019-07-18",
+  "fetchedAt": "2026-12-04T17:36:51.598Z",
+  "source": "Yahoo Finance chart API (daily bars, split-unadjusted by this script)",
+  "bars": {
+    "NFLX": {
+      "ticker": "NFLX",
+      "currency": "USD",
+      "exchange": "NMS",
+      "date": "2019-07-18",
+      "prevDate": "2019-07-17",
+      "prevClose": 362.44,
+      "open": 323.76,
+      "high": 329.85,
+      "low": 320.3,
+      "close": 325.21,
+      "volume": 31287100,
+      "splitFactor": 10,
+      "splits": [
+        "10:1 on 2025-11-17"
+      ],
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/NFLX?period1=1562371200&period2=1563580800&interval=1d&events=split"
+    },
+    "AMZN": {
+      "ticker": "AMZN",
+      "currency": "USD",
+      "exchange": "NMS",
+      "date": "2019-07-18",
+      "prevDate": "2019-07-17",
+      "prevClose": 1992.03,
+      "open": 1980.01,
+      "high": 1987.5,
+      "low": 1951.55,
+      "close": 1977.9,
+      "volume": 3486900,
+      "splitFactor": 20,
+      "splits": [
+        "20:1 on 2022-06-06"
+      ],
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/AMZN?period1=1562371200&period2=1563580800&interval=1d&events=split"
+    },
+    "AAPL": {
+      "ticker": "AAPL",
+      "currency": "USD",
+      "exchange": "NMS",
+      "date": "2019-07-18",
+      "prevDate": "2019-07-17",
+      "prevClose": 203.35,
+      "open": 204,
+      "high": 205.88,
+      "low": 203.7,
+      "close": 205.66,
+      "volume": 18540600,
+      "splitFactor": 4,
+      "splits": [
+        "4:1 on 2020-08-31"
+      ],
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?period1=1562371200&period2=1563580800&interval=1d&events=split"
+    },
+    "MSFT": {
+      "ticker": "MSFT",
+      "currency": "USD",
+      "exchange": "NMS",
+      "date": "2019-07-18",
+      "prevDate": "2019-07-17",
+      "prevClose": 136.27,
+      "open": 135.55,
+      "high": 136.62,
+      "low": 134.67,
+      "close": 136.42,
+      "volume": 30381800,
+      "splitFactor": 1,
+      "splits": [],
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/MSFT?period1=1562371200&period2=1563580800&interval=1d&events=split"
+    },
+    "TSLA": {
+      "ticker": "TSLA",
+      "currency": "USD",
+      "exchange": "NMS",
+      "date": "2019-07-18",
+      "prevDate": "2019-07-17",
+      "prevClose": 254.86,
+      "open": 255.05,
+      "high": 255.75,
+      "low": 251.89,
+      "close": 253.54,
+      "volume": 4758600,
+      "splitFactor": 15,
+      "splits": [
+        "5:1 on 2020-08-31",
+        "3:1 on 2022-08-25"
+      ],
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/TSLA?period1=1562371200&period2=1563580800&interval=1d&events=split"
+    },
+    "^GSPC": {
+      "ticker": "^GSPC",
+      "currency": "USD",
+      "exchange": "SNP",
+      "date": "2019-07-18",
+      "prevDate": "2019-07-17",
+      "prevClose": 2984.42,
+      "open": 2978.87,
+      "high": 2998.28,
+      "low": 2973.09,
+      "close": 2995.11,
+      "volume": 3369820000,
+      "splitFactor": 1,
+      "splits": [],
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?period1=1562371200&period2=1563580800&interval=1d&events=split"
+    },
+    "^IXIC": {
+      "ticker": "^IXIC",
+      "currency": "USD",
+      "exchange": "NIM",
+      "date": "2019-07-18",
+      "prevDate": "2019-07-17",
+      "prevClose": 8185.21,
+      "open": 8151.76,
+      "high": 8215.58,
+      "low": 8135.12,
+      "close": 8207.24,
+      "volume": 2063790000,
+      "splitFactor": 1,
+      "splits": [],
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/%5EIXIC?period1=1562371200&period2=1563580800&interval=1d&events=split"
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "scenarioId": "NFLX-19",
+  "date": "2019-07-18",
+  "fetchedAt": "2026-12-04T17:36:51.598Z",
+  "method": "sample standard deviation of 20 daily close-to-close log returns ending the trading day before 2019-07-18",
+  "source": "Yahoo Finance chart API (daily closes)",
+  "stocks": {
+    "NFLX": {
+      "ticker": "NFLX",
+      "dailyVol": 0.01357,
+      "days": 20,
+      "from": "2019-06-18",
+      "to": "2019-07-17",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/NFLX?period1=1558224000&period2=1563408000&interval=1d"
+    },
+    "AMZN": {
+      "ticker": "AMZN",
+      "dailyVol": 0.00893,
+      "days": 20,
+      "from": "2019-06-18",
+      "to": "2019-07-17",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/AMZN?period1=1558224000&period2=1563408000&interval=1d"
+    },
+    "AAPL": {
+      "ticker": "AAPL",
+      "dailyVol": 0.01045,
+      "days": 20,
+      "from": "2019-06-18",
+      "to": "2019-07-17",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?period1=1558224000&period2=1563408000&interval=1d"
+    },
+    "MSFT": {
+      "ticker": "MSFT",
+      "dailyVol": 0.00971,
+      "days": 20,
+      "from": "2019-06-18",
+      "to": "2019-07-17",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/MSFT?period1=1558224000&period2=1563408000&interval=1d"
+    },
+    "TSLA": {
+      "ticker": "TSLA",
+      "dailyVol": 0.01918,
+      "days": 20,
+      "from": "2019-06-18",
+      "to": "2019-07-17",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/TSLA?period1=1558224000&period2=1563408000&interval=1d"
+    }
+  }
+}

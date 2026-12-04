@@ -1,0 +1,57 @@
+{
+  "scenarioId": "BRX-16",
+  "date": "2016-06-24",
+  "fetchedAt": "2026-12-04T17:33:22.938Z",
+  "method": "sample standard deviation of 20 daily close-to-close log returns ending the trading day before 2016-06-24",
+  "source": "Yahoo Finance chart API (daily closes)",
+  "stocks": {
+    "BARC": {
+      "ticker": "BARC.L",
+      "dailyVol": 0.02489,
+      "days": 20,
+      "from": "2016-05-25",
+      "to": "2016-06-23",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/BARC.L?period1=1461542400&period2=1466726400&interval=1d"
+    },
+    "PSN": {
+      "ticker": "PSN.L",
+      "dailyVol": 0.0215,
+      "days": 20,
+      "from": "2016-05-25",
+      "to": "2016-06-23",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/PSN.L?period1=1461542400&period2=1466726400&interval=1d"
+    },
+    "EZJ": {
+      "ticker": "EZJ.L",
+      "dailyVol": 0.01994,
+      "days": 20,
+      "from": "2016-05-25",
+      "to": "2016-06-23",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/EZJ.L?period1=1461542400&period2=1466726400&interval=1d"
+    },
+    "IAG": {
+      "ticker": "IAG.L",
+      "dailyVol": 0.02185,
+      "days": 20,
+      "from": "2016-05-25",
+      "to": "2016-06-23",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/IAG.L?period1=1461542400&period2=1466726400&interval=1d"
+    },
+    "FRES": {
+      "ticker": "FRES.L",
+      "dailyVol": 0.02197,
+      "days": 20,
+      "from": "2016-05-25",
+      "to": "2016-06-23",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/FRES.L?period1=1461542400&period2=1466726400&interval=1d"
+    },
+    "AZN": {
+      "ticker": "AZN.L",
+      "dailyVol": 0.00973,
+      "days": 20,
+      "from": "2016-05-25",
+      "to": "2016-06-23",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/AZN.L?period1=1461542400&period2=1466726400&interval=1d"
+    }
+  }
+}

@@ -21,6 +21,8 @@ export const GME21_MANIFEST: ScenarioManifest = {
   label: 'GameStop short squeeze: 27 January 2021, NYSE (US)',
   market: NYSE,
   difficulty: 5,
+  category: 'Squeeze',
+  tags: ['short squeeze', 'retail traders', 'social media', 'meme stocks', 'usa', 'nyse'],
   objective: 'A mania driven by social media and short covering. Can you size a bet you might be wrong about?',
   briefing: 'GameStop closed yesterday at $147.98, up from under $20 at the start of the month, as retail traders on Reddit\'s r/wallstreetbets piled in against hedge funds betting it would fall. After yesterday\'s close, Elon Musk tweeted "Gamestonk!!" with a link to the forum. Several other heavily shorted stocks are also moving.',
   stocks: [
