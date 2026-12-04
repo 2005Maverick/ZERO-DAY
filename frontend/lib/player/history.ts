@@ -3,6 +3,7 @@ import type { Action } from '@/lib/engine/live-reducer'
 import type { ScenarioDataset } from '@/lib/agents/types'
 import type { JournalEntry } from '@/lib/session/journal'
 import { scorecard } from '@/lib/scoring/scorecard'
+import { loadProgress } from '@/lib/progress/store'
 
 // ============================================================================
 // The player model's memory on this device (ADR-017): one record per finished
@@ -34,8 +35,29 @@ const MAX_RECORDS = 100
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 const browserStore = (): Store | null => (typeof window === 'undefined' ? null : window.localStorage)
 
-/** Oldest first. Invalid stored data is reported and ignored, never thrown. */
+/**
+ * Oldest first: this store's records plus every scored session in the progress
+ * record (lib/progress), which the dashboard, profile and /progress use. Without the
+ * merge, the Director and Curriculum missed sessions recorded before they existed
+ * (they said "No finished sessions yet" while the dashboard listed them).
+ */
 export function readHistory(store: Store | null = browserStore()): SessionRecord[] {
+  const own = readOwnHistory(store)
+  if (!store) return own
+  const progress = loadProgress(store as Storage).sessions
+  const near = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) < 3 * 60_000
+  const extra: SessionRecord[] = progress
+    .filter(p => !own.some(r => r.scenarioId === p.result.scenarioId && near(r.endedAt, p.ended_at)))
+    .map(p => ({
+      key: `progress:${p.id}`.slice(0, 120), scenarioId: p.result.scenarioId, endedAt: p.ended_at,
+      returnPct: p.result.financial.returnPct, flags: { ...(p.result.behaviour.events as Record<string, number>) },
+      acceptedOrders: p.result.behaviour.acceptedOrders, directorTarget: null,
+    }))
+  return [...own, ...extra].sort((a, b) => a.endedAt.localeCompare(b.endedAt))
+}
+
+/** Only this store's own records. Invalid stored data is reported and ignored, never thrown. */
+function readOwnHistory(store: Store | null): SessionRecord[] {
   if (!store) return []
   const raw = store.getItem(HISTORY_KEY)
   if (!raw) return []
@@ -51,7 +73,7 @@ export function readHistory(store: Store | null = browserStore()): SessionRecord
 
 /** Appends unless a record with the same key exists. Returns the new history. */
 export function appendHistory(record: SessionRecord, store: Store | null = browserStore()): SessionRecord[] {
-  const current = readHistory(store)
+  const current = readOwnHistory(store)
   if (current.some(r => r.key === record.key)) return current
   const next = [...current, record].slice(-MAX_RECORDS)
   try {
