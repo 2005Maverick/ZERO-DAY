@@ -121,7 +121,7 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO, i
       scenarioId: dataset.scenarioId, minute: state.currentMinute, entries: journaled.entries,
       savedAt: Date.now(), sessionId: savedServerSessionId(dataset.scenarioId),
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [ready, journaled.entries, saveBucket, state.status, state.started, dataset.scenarioId])
 
   const discardSaved = useCallback(() => {
