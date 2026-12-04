@@ -20,6 +20,9 @@ import brx16Vol from '@/lib/data/scenarios/brx-16/volatility.json'
 import { NFLX19_MANIFEST } from '@/lib/data/scenarios/nflx-19/manifest'
 import nflx19Daily from '@/lib/data/scenarios/nflx-19/daily.json'
 import nflx19Vol from '@/lib/data/scenarios/nflx-19/volatility.json'
+import { AAPL20_MANIFEST } from '@/lib/data/scenarios/aapl-20/manifest'
+import aapl20Daily from '@/lib/data/scenarios/aapl-20/daily.json'
+import aapl20Vol from '@/lib/data/scenarios/aapl-20/volatility.json'
 // factory:imports (the scenario factory, lib/factory/writer.ts, adds imports above this line)
 
 export type { ScenarioCategory } from '@/lib/data/scenarios/manifest'
@@ -34,8 +37,9 @@ export function withBaselineVol(info: ScenarioInfo, file: VolatilityFile): Scena
 // ============================================================================
 // The scenario registry (4.5, ADR-009/011), by sessions.scenario_id. The engine,
 // Monitor, agents, scoring and UI all look scenarios up here.
-// COV-20 is Bhavya's hand-built scenario (synthetic prices, audit §1); the other
-// three are built from a manifest + real daily bars (lib/data/scenarios/).
+// COV-20 is Bhavya's hand-built scenario (synthetic prices, audit §1); the others
+// are built from a manifest + real daily bars (lib/data/scenarios/): three written by
+// hand, the rest made by the scenario factory (lib/factory, ADR-016) and reviewed.
 // Pure data and functions: no 'server-only', the browser uses it too.
 // Written by Claude at Bhavya's request (2026-10-02; scenarios added 2026-10-03).
 // ============================================================================
@@ -88,6 +92,7 @@ export const MANIFEST_SCENARIOS: ManifestScenario[] = [
   { manifest: GME21_MANIFEST, daily: gme21Daily as DailyFile, vol: gme21Vol },
   { manifest: BRX16_MANIFEST, daily: brx16Daily as DailyFile, vol: brx16Vol },
   { manifest: NFLX19_MANIFEST, daily: nflx19Daily as DailyFile, vol: nflx19Vol },
+  { manifest: AAPL20_MANIFEST, daily: aapl20Daily as DailyFile, vol: aapl20Vol },
   // factory:entries (the scenario factory adds entries above this line)
 ]
 
@@ -121,14 +126,11 @@ export const SCENARIOS: Record<string, ScenarioInfo> = Object.fromEntries(
   Object.entries(BASE_SCENARIOS).map(([id, info]) => [id, VOL[id] ? withBaselineVol(info, VOL[id]) : info]),
 )
 
-/** The proposal's other scenarios, and why each is out of scope (ADR-009). */
+/** The proposal's other scenarios, and why each is out of scope (ADR-009). Brexit, Netflix and Apple, once cut for time, are playable since the scenario factory (ADR-016). */
 export const OUT_OF_SCOPE: { id: string; title: string; reason: string }[] = [
   { id: 'lehman-2008', title: 'Lehman Brothers Collapse', reason: 'LEH was delisted in 2008; no free daily data exists for it.' },
   { id: 'flash-crash-2010', title: 'The Flash Crash', reason: 'A 36-minute intraday event: daily bars cannot show it, so a reconstruction would be invented.' },
   { id: 'crypto-winter-2018', title: 'Crypto Winter', reason: 'A 24/7 market with no session, circuit breakers or closing bell: a different engine.' },
-  { id: 'brexit-2016', title: 'Brexit Referendum', reason: 'Feasible (LSE daily data exists) but cut for time; needs an LSE market spec.' },
-  { id: 'netflix-miss-2019', title: 'Netflix Subscriber Shock', reason: 'Feasible but cut for time; the move happened mostly overnight (an earnings gap).' },
-  { id: 'apple-earnings-2020', title: "Apple's Surprise Quarter", reason: 'Feasible but cut for time; also an overnight earnings gap.' },
 ]
 
 export const DEFAULT_SCENARIO = 'COV-20'

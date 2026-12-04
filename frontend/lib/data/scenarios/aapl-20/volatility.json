@@ -1,0 +1,49 @@
+{
+  "scenarioId": "AAPL-20",
+  "date": "2020-07-31",
+  "fetchedAt": "2026-12-04T17:39:26.360Z",
+  "method": "sample standard deviation of 20 daily close-to-close log returns ending the trading day before 2020-07-31",
+  "source": "Yahoo Finance chart API (daily closes)",
+  "stocks": {
+    "AAPL": {
+      "ticker": "AAPL",
+      "dailyVol": 0.01738,
+      "days": 20,
+      "from": "2020-07-01",
+      "to": "2020-07-30",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?period1=1590969600&period2=1596153600&interval=1d"
+    },
+    "AMZN": {
+      "ticker": "AMZN",
+      "dailyVol": 0.02843,
+      "days": 20,
+      "from": "2020-07-01",
+      "to": "2020-07-30",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/AMZN?period1=1590969600&period2=1596153600&interval=1d"
+    },
+    "GOOGL": {
+      "ticker": "GOOGL",
+      "dailyVol": 0.01462,
+      "days": 20,
+      "from": "2020-07-01",
+      "to": "2020-07-30",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/GOOGL?period1=1590969600&period2=1596153600&interval=1d"
+    },
+    "FB": {
+      "ticker": "META",
+      "dailyVol": 0.01456,
+      "days": 20,
+      "from": "2020-07-01",
+      "to": "2020-07-30",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/META?period1=1590969600&period2=1596153600&interval=1d"
+    },
+    "MSFT": {
+      "ticker": "MSFT",
+      "dailyVol": 0.01939,
+      "days": 20,
+      "from": "2020-07-01",
+      "to": "2020-07-30",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/MSFT?period1=1590969600&period2=1596153600&interval=1d"
+    }
+  }
+}
