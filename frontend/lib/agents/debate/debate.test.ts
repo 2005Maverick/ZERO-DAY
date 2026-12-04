@@ -203,4 +203,22 @@ describe('rebuttal guard (2026-12-05, debate 8f6de16b: the Bear restated the Bul
     expect(copiedShare(copyOfBull, BULL_TEXT)).toBeGreaterThanOrEqual(COPY_LIMIT)
     expect(copiedShare('A short bounce inside a falling day is not a reason to keep the risk; the RSI only says how fast it fell.', BULL_TEXT)).toBeLessThan(0.2)
   })
+
+  it('2026-12-05: an opening that puts a real number on the wrong side of a comparison is repaired', async () => {
+    const wrong = opening('The price of 1137.64 is below the 20-minute SMA of 1137.08, a bearish sign.')
+    const model = scriptedModel([toolTurn(), opening(BULL), toolTurn(), wrong, opening(BEAR), ...happy().slice(4)])
+    const run = await runDebate(await input(2), { model, ctx })
+    expect(JSON.stringify(model.requests[4].messages)).toMatch(/wrong direction/)
+    expect(run.transcript[1]).toMatchObject({ source: 'agent', text: BEAR })
+    expect(run.path).toBe('full')
+  })
+
+  it('2026-12-05: the judge and rebuttals get the same direction check', async () => {
+    const turns = happy()
+    const badRebut = rebut('The day low of 1134.48 is above the price of 1137.64, so the floor already broke.', 'bear')
+    const model = scriptedModel([...turns.slice(0, 5), badRebut, rebut('Small or not, it is all in one stock.', 'bear'), judge])
+    const run = await runDebate(await input(2), { model, ctx })
+    expect(JSON.stringify(model.requests[6].messages)).toMatch(/wrong direction/)
+    expect(run.transcript[3].text).toBe('Small or not, it is all in one stock.')
+  })
 })

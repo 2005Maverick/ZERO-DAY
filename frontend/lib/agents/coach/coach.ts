@@ -8,6 +8,7 @@ import type { ModelCaller } from '../model'
 import { runSingleShot } from '../single-shot'
 import { COACH_LIMITS } from '../budgets'
 import { ungroundedNumbers } from '../research/grounding'
+import { comparisonProblem } from '../research/comparisons'
 import { clock } from '../research/tools'
 import type { ResearchFindings } from '../research/research'
 import { feedbackTemplate } from '@/lib/monitor/templates'
@@ -59,6 +60,8 @@ export function checkCoach(out: CoachFeedback, _steps: unknown, input: CoachRunI
   if (STOP_LOSS.test(text)) problems.push('Do not mention stop-losses or stop orders: they do not execute in this simulator. Suggest something the user can actually do (pause, size smaller, wait, use a limit order, write down a reason).')
   const bad = ungroundedNumbers(text, describeCoachInput(input))
   if (bad.length) problems.push(`These numbers are not in the facts you were given: ${bad.join(', ')}. Use only the numbers provided, or none.`)
+  const direction = comparisonProblem(text)   // 2026-12-05: a real number on the wrong side of a comparison
+  if (direction) problems.push(direction)
   return problems.length ? problems.join(' ') : null
 }
 

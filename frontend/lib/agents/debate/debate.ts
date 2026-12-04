@@ -8,6 +8,7 @@ import { createRegistry, executeTool } from '../registry'
 import { toGroqTool, type GroqTool } from '../groq-tools'
 import { describeError } from '../run-support'
 import { groundingSources, ungroundedNumbers } from '../research/grounding'
+import { comparisonProblem } from '../research/comparisons'
 import { RESEARCH_TOOLS, clock, getPosition, getPriceWindow } from '../research/tools'
 import { RESEARCH_MODEL } from '../research/research'
 import { COACH_MODEL } from '../coach/coach'
@@ -254,8 +255,10 @@ export function openingSpec(side: Side, model = WRITER_MODEL): AgentSpec<Opening
     output: Opening,
     limits: { maxSteps: 4, maxTokens: 1_200, timeoutMs: 10_000, toolTimeoutMs: 0 },   // 4: a decoding failure + two repairs
     check: (out, _s, i) => {
-      const bad = ungroundedNumbers([out.argument, ...out.evidence.map(e => e.fact)].join(' '), `${describeSetup(i.setup)} ${i.evidence}`)
-      return bad.length ? `These numbers appear in no tool result or starting fact: ${bad.join(', ')}. ${NO_NEW_NUMBERS}` : null
+      const text = [out.argument, ...out.evidence.map(e => e.fact)].join(' ')
+      const bad = ungroundedNumbers(text, `${describeSetup(i.setup)} ${i.evidence}`)
+      const problems = [bad.length ? `These numbers appear in no tool result or starting fact: ${bad.join(', ')}. ${NO_NEW_NUMBERS}` : null, comparisonProblem(text)].filter(Boolean)
+      return problems.length ? problems.join(' ') : null
     },
     reasoningEffort: 'low',
     jsonObjectFallback: true,
@@ -317,6 +320,8 @@ export function checkRebuttal(out: Rebuttal, i: RebuttalInput): string | null {
   }
   const bad = ungroundedNumbers(`${out.rebuttal} ${out.concession}`, i.pool)
   if (bad.length) problems.push(`These numbers are not in the facts or the debate: ${bad.join(', ')}. ${NO_NEW_NUMBERS}`)
+  const direction = comparisonProblem(`${out.rebuttal} ${out.concession}`)
+  if (direction) problems.push(direction)
   return problems.length ? problems.join(' ') : null
 }
 
@@ -368,8 +373,10 @@ export function judgeSpec(model = JUDGE_MODEL): AgentSpec<JudgeInput, Verdict> {
     output: Verdict,
     limits: { maxSteps: 3, maxTokens: 1_600, timeoutMs: 10_000, toolTimeoutMs: 0 },
     check: (out, _s, i) => {
-      const bad = ungroundedNumbers([out.summary, out.strongestBull, out.strongestBear, out.watch, out.question].join(' '), i.pool)
-      return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. ${NO_NEW_NUMBERS}` : null
+      const text = [out.summary, out.strongestBull, out.strongestBear, out.watch, out.question].join(' ')
+      const bad = ungroundedNumbers(text, i.pool)
+      const problems = [bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. ${NO_NEW_NUMBERS}` : null, comparisonProblem(text)].filter(Boolean)
+      return problems.length ? problems.join(' ') : null
     },
     reasoningEffort: 'low',
     jsonObjectFallback: true,
