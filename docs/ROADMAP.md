@@ -88,3 +88,18 @@ The audit surfaced these. I haven't folded them into the modules; accept, merge 
 - P7 ✅ **Done 2026-10-03 (Claude, at Bhavya's request):** V1 routes now use `openai/gpt-oss-20b` (debrief: `gpt-oss-120b`) via `lib/ai/v1-model.ts`, with `reasoning_effort: low`, hidden reasoning and +256 token headroom. Probed live: without these settings gpt-oss returns an empty reply on small budgets. Was: 6 routes on `llama-3.1-8b-instant` and debrief on `llama-3.3-70b-versatile`, neither on the key
 - P9 **V1 prep-room indicators fabricate values (your UI):** `components/prep/tabs/tab-technicals.tsx` returns RSI = 50 when data is short, and `computeADX` returns `20 + Math.random() * 10` as a fallback, so a user can see a random ADX. Also its RSI uses simple averages, not Wilder's smoothing. `lib/indicators/` has tested replacements. **Scheduled into M4 (2026-10-03):** the prep-room candles are synthetic too (30 generated days, so MA50 can't even be computed); the tab moves to `lib/indicators/` when M4 brings real daily bars
 - P8 ✅ **Done 2026-10-03 (Claude, at Bhavya's request):** all 7 V1 routes call `requireUser()` (`lib/auth/require-user.ts`) and return 401 to anonymous callers. The help-chat widget now says "Sign in to chat with ORUS" instead of an HTTP error. Consequence: signed-out visitors on the splash page can't use help chat
+
+---
+
+## M9 — Completion build (2026-12-04/05, Claude, at the owner's "build everything and test it" request)
+
+Branch `feat/complete-system`. Gap list: `D:\dev\_output\zero-day-market\2026-12-04\FEATURE-STATUS.md`; result: `BUILD-REPORT.md` next to it.
+
+- [x] 9.1 Engine fixes P2 (#1–#4, #7) + resume after refresh + NYSE/NASDAQ volatility halts + volatility-aware panic_sell — ADR-013/014
+- [x] 9.2 Reactive agent-based market + realism eval (`npm run eval:market`) — ADR-015
+- [x] 9.3 Scenario factory (`npm run factory`) + BRX-16, NFLX-19, AAPL-20 (headlines `pendingReview` until a person ticks each `REVIEW.md`) — ADR-016
+- [x] 9.4 Supervisor (ORUS), debate, Director, Curriculum, local demo coach — ADR-017
+- [x] 9.5 Progress record; dashboard, profile + achievements, settings, leaderboard (opt-in), how-others-did, daily challenge, streaks, library search, portfolio mode route, local /progress
+- [x] 9.6 Ledger content (24 lessons, 5 patterns, 5 profiles), drills = Academy games, real tickers, 10 working playlists
+- [x] 9.7 Study: consent + withdrawal, 3-arm option, pre-registered analysis, SIMULATED pilot + power estimate (`npm run study:pilot`)
+- [ ] 9.8 **Owner:** apply migrations `20261204090000_debate_runs`, `20261204093000_leaderboard`, `20261204100000_study_consent` (and `20261003090000_api_quota` if never applied); signed-in test on the deployed site; human review of factory headlines; recruit study participants
