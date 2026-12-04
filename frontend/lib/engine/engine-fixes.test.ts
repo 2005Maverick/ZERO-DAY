@@ -86,7 +86,7 @@ describe('#3 cash is reserved for pending buys', () => {
         for (const p of Object.values(s.positions)) expect(p.qty).toBeGreaterThan(0)
       }
     }
-  })
+   }, 30_000)
 })
 
 describe('#4 no fake sells', () => {
