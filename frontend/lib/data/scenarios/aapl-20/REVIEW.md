@@ -30,7 +30,7 @@ This checklist is for the REVIEWED manifest. **Everything in "Verify by hand" is
 - [ ] Category "Earnings" and tags fit.
 - [ ] a1 09:30 — "Apple opens about 7% higher after record June-quarter results and a 4-for-1 stock split" (NASDAQ · 09:30): happened that day, and the time label is honest.
 - [ ] a2 09:35 — "Amazon opens higher after doubling its quarterly profit to a record $5.2 billion as lockdown shoppers moved online" (Amazon results, 30 July · time approximate): happened that day, and the time label is honest.
-- [ ] a3 09:40 — "Alphabet falls after reporting the first drop in quarterly revenue in its history; Facebook rises after beating forecasts" (Company results, 30 July · time approximate): happened that day, and the time label is honest.
+- [ ] a3 09:40 — "Alphabet falls after reporting the first year-on-year fall in quarterly revenue in its history; Facebook rises after beating forecasts" (Company results, 30 July · time approximate): happened that day, and the time label is honest. *(Wording corrected 2026-12-05 after the source check below.)*
 - [ ] a4 10:00 — "University of Michigan: consumer sentiment fell in July as coronavirus cases rose" (University of Michigan survey · 10:00): happened that day, and the time label is honest.
 - [ ] a6 12:00 — "Extra federal unemployment benefits of $600 a week run out today; talks in Congress on an extension remain stuck" (Washington · time approximate): happened that day, and the time label is honest.
 - [ ] a8 15:45 — "Apple on course to overtake Saudi Aramco as the world's most valuable listed company" (Market wire · time approximate): happened that day, and the time label is honest.
