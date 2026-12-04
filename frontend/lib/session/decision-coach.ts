@@ -23,7 +23,7 @@ export function newEvents(journal: readonly JournalEntry<Action>[], processedSeq
 }
 
 export type FeedbackSource =
-  | { kind: 'server'; path: Exclude<PipelineResponse['path'], 'rejected'> }
+  | { kind: 'server'; path: Exclude<PipelineResponse['path'], 'rejected'>; demo?: boolean }
   | { kind: 'local'; reason: 'not_signed_in' | 'sync_failed' | 'sync_slow' | 'network' | 'server_error' | 'rejected' | 'not_synced' | 'rate_limited' }
 
 export interface FeedbackResult { feedback: Feedback; source: FeedbackSource }
@@ -36,13 +36,18 @@ export interface FeedbackDeps {
   now: () => number
   /** how long to wait for the action to reach the server */
   syncWaitMs?: number
+  /**
+   * Local demo mode (ADR-017): with no sync, send the journal itself. The server accepts
+   * this only in a non-production build with demo mode on; otherwise it answers 401.
+   */
+  demo?: { scenarioId: string; journal: () => readonly JournalEntry<Action>[] }
 }
 
 export async function requestFeedback(event: DetectedEvent, deps: FeedbackDeps): Promise<FeedbackResult> {
   const local = (reason: Extract<FeedbackSource, { kind: 'local' }>['reason']): FeedbackResult =>
     ({ feedback: feedbackTemplate(event), source: { kind: 'local', reason } })
   const { sync } = deps
-  if (!sync) return local('not_signed_in')
+  if (!sync) return deps.demo ? requestDemoFeedback(event, deps.demo, deps, local) : local('not_signed_in')
 
   // The server replays the stored log, so the triggering action must be stored first.
   const deadline = deps.now() + (deps.syncWaitMs ?? 8_000)
@@ -78,12 +83,38 @@ export async function requestFeedback(event: DetectedEvent, deps: FeedbackDeps):
   return local('not_synced')
 }
 
+type Local = (reason: Extract<FeedbackSource, { kind: 'local' }>['reason']) => FeedbackResult
+
+async function requestDemoFeedback(event: DetectedEvent, demo: NonNullable<FeedbackDeps['demo']>, deps: FeedbackDeps, local: Local): Promise<FeedbackResult> {
+  let res: Response
+  try {
+    res = await deps.fetch('/api/pipeline', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(20_000),
+      body: JSON.stringify({
+        demo: true, scenarioId: demo.scenarioId, journal: demo.journal().filter(e => e.seq <= event.actionSeq), actionSeq: event.actionSeq,
+        claimed: { kind: event.kind, simMinute: event.simMinute, symbol: event.symbol },
+      }),
+    })
+  } catch {
+    return local('network')
+  }
+  if (res.status === 401) return local('not_signed_in')   // demo agents are off on this server (e.g. a production build)
+  if (res.status === 429) return local('rate_limited')
+  if (!res.ok) return local('server_error')
+  const body = await res.json() as PipelineResponse
+  if (body.path === 'rejected' || !body.feedback) return local('rejected')
+  return { feedback: body.feedback, source: { kind: 'server', path: body.path, demo: true } }
+}
+
 /** What the panel says about where the feedback came from: honest about fallbacks. */
 export function describeSource(source: FeedbackSource): string {
   if (source.kind === 'server') {
-    return source.path === 'full' ? 'AI coach · with market research'
-      : source.path === 'monitor_only' ? 'AI coach · market research unavailable'
-      : 'Standard feedback · AI coach unavailable'
+    const demo = source.demo ? ' · demo mode, not saved' : ''
+    return source.path === 'full' ? `AI coach · with market research${demo}`
+      : source.path === 'monitor_only' ? `AI coach · market research unavailable${demo}`
+      : `Standard feedback · AI coach unavailable${demo}`
   }
   return source.reason === 'not_signed_in' ? 'Standard feedback · sign in for the AI coach'
     : source.reason === 'rate_limited' ? 'Standard feedback · AI coach limit reached for this hour'

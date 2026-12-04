@@ -56,6 +56,12 @@ export type Action =
   | { type: 'CANCEL_ORDER'; id: string }
   | { type: 'SET_STOP'; symbol: string; stopPrice: number | null }
   | { type: 'MARK_COACH_SHOWN'; coach: 'orderType' | 'stopLoss' | 'sizing' }
+  /**
+   * The Director's plan for this session (ADR-017), journaled so the server sees what
+   * pressure the player was under. A no-op for the engine: it changes no state, so
+   * replay, Monitor and the scorecard are unaffected.
+   */
+  | { type: 'DIRECTOR_PLAN'; planId: string; target: string | null }
 
 // ─── Helpers ────────────────────────────────────────────────
 
@@ -106,6 +112,9 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
 
     case 'MARK_COACH_SHOWN':
       return { ...state, coachShown: { ...state.coachShown, [action.coach]: true } }
+
+    case 'DIRECTOR_PLAN':
+      return state   // a record, not a state change (ADR-017)
 
     case 'SKIP_HALT': {
       if (!state.currentHalt) return state

@@ -69,61 +69,112 @@ export async function handlePipelineRequest(req: Request, deps: PipelineRequestD
   let raw: unknown
   try { raw = await req.json() } catch { raw = null }
   const body = PipelineBody.safeParse(raw)
-  if (!body.success) return json({ error: 'invalid body' }, 400)
+  if (!body.success) return json({ error: 'invalid body', details: z.prettifyError(body.error) }, 400)
   const { sessionId, actionSeq, claimed } = body.data
 
   const session = await deps.loadSession(sessionId)
   if (!session) return json({ error: 'no such session' }, 404)
-  const scenario = SCENARIOS[session.scenarioId]
-  if (!scenario) return json({ error: `scenario ${session.scenarioId} is not supported yet` }, 400)
+  if (!SCENARIOS[session.scenarioId]) return json({ error: `scenario ${session.scenarioId} is not supported yet` }, 400)
 
   const entries = await deps.loadActions(sessionId, actionSeq)
   if ('error' in entries) return json({ error: 'could not load the session log' }, 500)
   // The browser syncs asynchronously: the action may not be stored yet. It retries on 409.
   if (entries.length <= actionSeq) return json({ error: 'not_synced', stored: entries.length }, 409)
 
-  // Server replay (P1): the state the user saw when deciding, rebuilt from the log alone.
-  let stateBefore: LiveSessionState | undefined
-  try {
-    for (const step of replaySteps(engineFor(session.scenarioId), entries)) {
-      if (step.entry.seq === actionSeq) stateBefore = step.before
-    }
-  } catch (err) {
-    if (err instanceof ReplayError) return json({ error: `session log is inconsistent: ${err.message}` }, 422)
-    throw err
-  }
-
-  const ctx: Omit<ToolContext, 'signal'> = {
-    session: { source: 'server_replay', scenarioId: session.scenarioId, simMinute: claimed.simMinute, state: stateBefore! },
-    scenario: scenario.dataset,
-  }
-  const claimedEvent: DecisionEvent = { ...claimed, facts: {}, summary: '' }
-
-  // 8.4: the per-user limit, checked only now that the request is valid and about to spend tokens.
-  if ((await deps.quota?.()) === 'exceeded') return json({ error: 'rate_limited' }, 429)
-
-  const run = await runPipeline<ResearchFindings, CoachFeedback, readonly JournalEntry<Action>[]>(claimedEvent, entries, {
-    // Only events triggered by THIS action count: an older event can't be replayed for fresh feedback.
-    detect: log => monitorSession(log, scenario.dataset).filter(e => e.actionSeq === actionSeq),
-    research: event => deps.research({ event, scenarioLabel: scenario.label, market: scenario.market }, ctx),
-    coach: async ({ event, findings }) => deps.coach({
-      event, findings, scenarioLabel: scenario.label, market: scenario.market,
-      history: coachHistory(event.kind, actionSeq, monitorSession(entries, scenario.dataset), (await deps.pastSessions?.().catch(() => [])) ?? []),
-    }),
-    template: coachTemplate,
-    newId: deps.newId,
-  }, deps.budget)
+  // 8.4: the per-user limit, checked only once the request is valid and about to spend tokens.
+  const core = await pipelineOnLog({
+    scenarioId: session.scenarioId, entries, actionSeq, claimed,
+    research: deps.research, coach: deps.coach, pastSessions: deps.pastSessions,
+    beforeSpend: async () => ((await deps.quota?.()) === 'exceeded' ? json({ error: 'rate_limited' }, 429) : null),
+    budget: deps.budget, newId: deps.newId,
+  })
+  if (!core.ok) return core.response
+  const { run, stateBefore } = core
 
   // The audit write never blocks feedback (ADR-003): failures are logged and reported as audited:false.
   const audit = await deps.record({ sessionId, actionSeq: run.path === 'rejected' ? null : actionSeq, stateBefore, run })
   if (!audit.ok) console.error('[pipeline] audit write failed:', audit.error)
 
-  const response: PipelineResponse = {
+  return json(toPipelineResponse(run, audit.ok))
+}
+
+// ─── Shared core: replay → Monitor re-check → Research → Coach ──
+// Used by the signed-in route (log from the database) and the demo route (ADR-017:
+// log from the request, validated). Either way the claimed event must reappear when
+// Monitor re-runs on the replayed log, before any tokens are spent.
+
+export interface PipelineOnLogArgs {
+  scenarioId: string
+  entries: readonly JournalEntry<Action>[]
+  actionSeq: number
+  claimed: { kind: string; simMinute: number; symbol?: string }
+  research: PipelineRequestDeps['research']
+  coach: PipelineRequestDeps['coach']
+  pastSessions?: PipelineRequestDeps['pastSessions']
+  /** last check before tokens are spent (quota); a Response stops the run */
+  beforeSpend?: () => Promise<Response | null>
+  budget: PipelineBudget
+  newId?: () => string
+}
+
+export async function pipelineOnLog(a: PipelineOnLogArgs): Promise<
+  { ok: true; run: PipelineRun<ResearchFindings, CoachFeedback>; stateBefore: LiveSessionState | undefined } | { ok: false; response: Response }
+> {
+  const scenario = SCENARIOS[a.scenarioId]
+  if (!scenario) return { ok: false, response: json({ error: `scenario ${a.scenarioId} is not supported yet` }, 400) }
+  const { entries, actionSeq, claimed } = a
+
+  // Server replay (P1): the state the user saw when deciding, rebuilt from the log alone.
+  let stateBefore: LiveSessionState | undefined
+  try {
+    for (const step of replaySteps(engineFor(a.scenarioId), entries)) {
+      if (step.entry.seq === actionSeq) stateBefore = step.before
+    }
+  } catch (err) {
+    if (err instanceof ReplayError) return { ok: false, response: json({ error: `session log is inconsistent: ${err.message}` }, 422) }
+    throw err
+  }
+
+  const ctx: Omit<ToolContext, 'signal'> = {
+    session: { source: 'server_replay', scenarioId: a.scenarioId, simMinute: claimed.simMinute, state: stateBefore! },
+    scenario: scenario.dataset,
+  }
+  const claimedEvent: DecisionEvent = { ...claimed, facts: {}, summary: '' }
+
+  const stop = await a.beforeSpend?.()
+  if (stop) return { ok: false, response: stop }
+
+  const run = await runPipeline<ResearchFindings, CoachFeedback, readonly JournalEntry<Action>[]>(claimedEvent, entries, {
+    // Only events triggered by THIS action count: an older event can't be replayed for fresh feedback.
+    detect: log => monitorSession(log, scenario.dataset).filter(e => e.actionSeq === actionSeq),
+    research: event => a.research({ event, scenarioLabel: scenario.label, market: scenario.market }, ctx),
+    coach: async ({ event, findings }) => a.coach({
+      event, findings, scenarioLabel: scenario.label, market: scenario.market,
+      history: coachHistory(event.kind, actionSeq, monitorSession(entries, scenario.dataset), await loadPast(a.pastSessions)),
+    }),
+    template: coachTemplate,
+    newId: a.newId,
+  }, a.budget)
+  return { ok: true, run, stateBefore }
+}
+
+/** Past sessions for the Coach's history; a failed read means "no history", and is logged. */
+async function loadPast(fn: PipelineOnLogArgs['pastSessions']): Promise<{ result: unknown }[]> {
+  if (!fn) return []
+  try {
+    return await fn()
+  } catch (err) {
+    console.warn('[pipeline] past sessions unavailable:', err instanceof Error ? err.message : err)
+    return []
+  }
+}
+
+export function toPipelineResponse(run: PipelineRun<ResearchFindings, CoachFeedback>, audited: boolean): PipelineResponse {
+  return {
     pipelineId: run.pipelineId,
     path: run.path,
     feedback: run.feedback,
     event: run.event && { kind: run.event.kind, simMinute: run.event.simMinute, symbol: run.event.symbol, summary: run.event.summary },
-    audited: audit.ok,
+    audited,
   }
-  return json(response)
 }
