@@ -1,6 +1,6 @@
 import type { LiveSessionState } from '@/types/live'
 import type { ScenarioDataset } from '@/lib/agents/types'
-import { reducer, initialState, getPriceAtMinute, sessionMinutesOf, type Action } from '@/lib/engine/live-reducer'
+import { reducer, initialState, priceOf, sessionMinutesOf, type Action } from '@/lib/engine/live-reducer'
 import { engineFor } from '@/lib/monitor/monitor'
 import type { JournalEntry } from '@/lib/session/journal'
 import { replay } from '@/lib/session/replay'
@@ -47,6 +47,8 @@ export interface Scorecard {
   baselines: { buyAndHold: BaselineResult; ruleBased: BaselineResult; cash: BaselineResult }
   /** user's return minus buy-and-hold's, in percentage points */
   vsBuyAndHoldPts: number
+  /** which market the session (and its baselines) played in; absent = replay (ADR-015) */
+  marketMode?: 'reactive'
   /** 5.4 study group, when study mode was on (docs/STUDY.md) */
   condition?: StudyCondition
 }
@@ -69,9 +71,18 @@ export function behaviourMetrics(entries: readonly JournalEntry<Action>[], state
 
 // ─── 5.5 Baselines: strategies played through the SAME engine ───
 // Same prices, same fills, same square-off at the bell: only the decisions differ.
+// Reactive market (ADR-015): a reactive session's baselines trade against the SAME
+// crowd (same seed) with the player's orders replaced by the baseline's. Their own
+// orders move prices too, so each baseline pays its own price impact, as the player did.
 
-function play(scenarioId: string, decide: (s: LiveSessionState) => Action[]): LiveSessionState {
-  let s = reducer(initialState(scenarioId), { type: 'START' })
+/** Which market a baseline plays in: the replay tape, or the reactive crowd with this seed. */
+export type BaselineMarket = { mode: 'replay' } | { mode: 'reactive'; seed: number }
+const REPLAY: BaselineMarket = { mode: 'replay' }
+
+function play(scenarioId: string, decide: (s: LiveSessionState) => Action[], market: BaselineMarket = REPLAY): LiveSessionState {
+  let s = initialState(scenarioId)
+  if (market.mode === 'reactive') s = reducer(s, { type: 'SET_MARKET_MODE', mode: 'reactive', seed: market.seed })
+  s = reducer(s, { type: 'START' })
   while (s.status !== 'CLOSED') {
     for (const a of decide(s)) s = reducer(s, a)
     s = reducer(s, { type: 'TICK' })
@@ -93,15 +104,14 @@ const toBaseline = (s: LiveSessionState): BaselineResult => {
 }
 
 /** Buy every stock in equal weight at the first minute and hold to the bell. */
-export function buyAndHold(scenario: ScenarioDataset): BaselineResult {
+export function buyAndHold(scenario: ScenarioDataset, market: BaselineMarket = REPLAY): BaselineResult {
   const symbols = Object.keys(scenario.timeline)
-  const price = (sym: string, minute: number) => getPriceAtMinute(sym, minute, scenario.scenarioId)
   let bought = false
   return toBaseline(play(scenario.scenarioId, s => {
     if (bought || s.currentMinute < 1) return []
     bought = true
-    return equalWeightBuys(s, symbols, sym => price(sym, s.currentMinute))
-  }))
+    return equalWeightBuys(s, symbols, sym => priceOf(s, sym))
+  }, market))
 }
 
 /**
@@ -110,26 +120,26 @@ export function buyAndHold(scenario: ScenarioDataset): BaselineResult {
  * mechanical "cut losers" rule many textbooks teach: a yardstick for whether a
  * human's discretion beat a dumb rule.
  */
-export function ruleBased(scenario: ScenarioDataset, stopPct = 0.03): BaselineResult {
+export function ruleBased(scenario: ScenarioDataset, stopPct = 0.03, mkt: BaselineMarket = REPLAY): BaselineResult {
   const symbols = Object.keys(scenario.timeline)
-  const price = (sym: string, minute: number) => getPriceAtMinute(sym, minute, scenario.scenarioId)
   let bought = false
   return toBaseline(play(scenario.scenarioId, s => {
     if (s.currentMinute < 1) return []
-    if (!bought) { bought = true; return equalWeightBuys(s, symbols, sym => price(sym, s.currentMinute)) }
+    if (!bought) { bought = true; return equalWeightBuys(s, symbols, sym => priceOf(s, sym)) }
     return Object.values(s.positions)
-      .filter(p => p.qty > 0 && price(p.symbol, s.currentMinute) <= p.avgPrice * (1 - stopPct))
+      .filter(p => p.qty > 0 && priceOf(s, p.symbol) <= p.avgPrice * (1 - stopPct))
       .map(p => market('SELL', p.symbol, p.qty))
-  }))
+  }, mkt))
 }
 
 const baselineCache = new Map<string, Scorecard['baselines']>()
 
-export function baselines(scenario: ScenarioDataset): Scorecard['baselines'] {
-  const hit = baselineCache.get(scenario.scenarioId)
+export function baselines(scenario: ScenarioDataset, market: BaselineMarket = REPLAY): Scorecard['baselines'] {
+  const key = market.mode === 'replay' ? scenario.scenarioId : `${scenario.scenarioId}|reactive|${market.seed}`
+  const hit = baselineCache.get(key)
   if (hit) return hit
-  const out = { buyAndHold: buyAndHold(scenario), ruleBased: ruleBased(scenario), cash: { returnPct: 0, maxDrawdownPct: 0, sessionSharpe: null } }
-  baselineCache.set(scenario.scenarioId, out)
+  const out = { buyAndHold: buyAndHold(scenario, market), ruleBased: ruleBased(scenario, 0.03, market), cash: { returnPct: 0, maxDrawdownPct: 0, sessionSharpe: null } }
+  baselineCache.set(key, out)
   return out
 }
 
@@ -142,7 +152,7 @@ export function scorecard(entries: readonly JournalEntry<Action>[], scenario: Sc
   const sessionEnd = sessionMinutesOf(scenario.scenarioId)
   const state = replay(engineFor(scenario.scenarioId), entries, endedEarly ? {} : { untilMinute: sessionEnd })
   const financial = financialMetrics(state)
-  const base = baselines(scenario)
+  const base = baselines(scenario, state.market ? { mode: 'reactive', seed: state.market.seed } : REPLAY)
   return {
     version: SCORECARD_VERSION,
     scenarioId: scenario.scenarioId,
@@ -152,6 +162,7 @@ export function scorecard(entries: readonly JournalEntry<Action>[], scenario: Sc
     behaviour: behaviourMetrics(entries, state, scenario),
     baselines: base,
     vsBuyAndHoldPts: r2(financial.returnPct - base.buyAndHold.returnPct),
+    ...(state.market ? { marketMode: 'reactive' as const } : {}),
     ...(meta.condition ? { condition: meta.condition } : {}),
   }
 }

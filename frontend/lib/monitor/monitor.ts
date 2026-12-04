@@ -7,6 +7,7 @@ import { EVENT_PRIORITY, MONITOR_THRESHOLDS as T, type MonitorEventKind } from '
 import { priceAt, type MonitorEvent, type Rule, type RuleContext } from './context'
 import { newsReflex, oversizedPosition, overtrading, revengeTrade } from './rules'
 import { averagingDown, panicSell } from './rules-bhavya'
+import { datasetFor } from '@/lib/market/view'
 
 // ============================================================================
 // Monitor (2.1, ADR-001): deterministic rules, no LLM. Judges each logged
@@ -73,7 +74,8 @@ export const engineFor = (scenarioId: string) => ({ reducer, initialState: () =>
 export function monitorSession(entries: readonly JournalEntry<Action>[], scenario: ScenarioDataset): DetectedEvent[] {
   const events: DetectedEvent[] = []
   for (const { entry, before, after } of replaySteps(engineFor(scenario.scenarioId), entries)) {
-    const event = monitorStep({ entry, before, after, history: entries.slice(0, entry.seq) }, scenario, events)
+    // Reactive market (ADR-015): rules see the prices the player saw before deciding.
+    const event = monitorStep({ entry, before, after, history: entries.slice(0, entry.seq) }, datasetFor(scenario, before), events)
     if (event) events.push(event)
   }
   return events

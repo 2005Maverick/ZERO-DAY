@@ -3,8 +3,9 @@
 import { createContext, useContext, useEffect, useReducer, useRef, useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { IntradayBar, LiveSessionState, NewsEvent, OrusWhisper } from '@/types/live'
 import {
-  reducer, initialState, getPriceAtMinute, STARTING_CASH, type Action,
+  reducer, initialState, priceOf, marketModeOf, STARTING_CASH, type Action,
 } from '@/lib/engine/live-reducer'
+import type { MarketMode } from '@/lib/market/types'
 import { SCENARIOS, DEFAULT_SCENARIO, type ScenarioInfo } from '@/lib/engine/scenarios'
 import { clockAt, formatMoney, NSE, type MarketSpec } from '@/lib/engine/markets'
 import { withJournal, emptyJournal, type JournalEntry, type Journaled } from '@/lib/session/journal'
@@ -48,6 +49,11 @@ interface LiveSessionContextValue {
   resumedAt: number | null
   /** forget the locally saved session (Exit / forfeit) */
   discardSaved: () => void
+  /** 'reactive' = prices come from the agent crowd and react to the player's orders (ADR-015) */
+  marketMode: MarketMode
+  /** the mode can only change before the first tick and the first order */
+  canChangeMarketMode: boolean
+  setMarketMode: (mode: MarketMode) => void
 }
 
 const LiveSessionContext = createContext<LiveSessionContextValue | null>(null)
@@ -65,9 +71,13 @@ const serverSessionIds: Record<string, string | null> = {}
 export function noteServerSessionId(scenarioId: string, id: string | null) { serverSessionIds[scenarioId] = id }
 export function savedServerSessionId(scenarioId: string): string | null { return serverSessionIds[scenarioId] ?? null }
 
-export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO }: { children: ReactNode; scenarioId?: string }) {
+export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO, initialMarketMode = 'replay' }: {
+  children: ReactNode; scenarioId?: string
+  /** market for a NEW session (e.g. from ?mode=reactive); a restored session keeps its own */
+  initialMarketMode?: MarketMode
+}) {
   const scenario = SCENARIOS[scenarioId] ?? SCENARIOS[DEFAULT_SCENARIO]
-  const { dataset, market } = scenario
+  const { dataset } = scenario
   const [journaled, rootDispatch] = useReducer(rootReducer, dataset.scenarioId, id => emptyJournal<LiveSessionState, Action>(initialState(id)))
   const dispatch = rootDispatch as React.Dispatch<Action>
   const state = journaled.live
@@ -92,8 +102,11 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO }:
 
   // Auto-start on mount (after the resume check)
   useEffect(() => {
-    if (ready && !state.started) dispatch({ type: 'START' })
-  }, [ready, state.started, dispatch])
+    if (!ready || state.started) return
+    // The mode is journaled before START, so replay rebuilds the same market (ADR-015).
+    if (initialMarketMode === 'reactive') dispatch({ type: 'SET_MARKET_MODE', mode: 'reactive', seed: 0 })
+    dispatch({ type: 'START' })
+  }, [ready, state.started, dispatch, initialMarketMode])
 
   // Save the journal (and the minute) so a refresh can resume; forget it once the day is over.
   const saveBucket = Math.floor(state.currentMinute / 5)
@@ -132,13 +145,14 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO }:
 
   // ─── Selectors ────────────────────────────────────────────
   const sid = state.scenarioId
-  const ltp = useCallback((symbol: string) => getPriceAtMinute(symbol, state.currentMinute, sid), [state.currentMinute, sid])
+  // priceOf: the scenario path in replay mode, the crowd's last trade in reactive mode.
+  const ltp = useCallback((symbol: string) => priceOf(state, symbol), [state])
   const prevClose = useCallback((symbol: string) => dataset.timeline[symbol]?.prevClose ?? 0, [dataset])
   const pctChange = useCallback((symbol: string) => {
     const pc = dataset.timeline[symbol]?.prevClose ?? 0
     if (pc === 0) return 0
-    return ((getPriceAtMinute(symbol, state.currentMinute, sid) - pc) / pc) * 100
-  }, [state.currentMinute, dataset, sid])
+    return ((priceOf(state, symbol) - pc) / pc) * 100
+  }, [state, dataset])
 
   const positionsValue = useMemo(() => {
     let v = 0
@@ -157,9 +171,11 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO }:
   const dayPnL = totalEquity - STARTING_CASH
   const dayPnLPct = (dayPnL / STARTING_CASH) * 100
 
+  // Reactive mode: the crowd's bars, which only exist up to now.
+  const crowd = state.market
   const getBars = useCallback((symbol: string) => {
-    return dataset.timeline[symbol]?.bars ?? []
-  }, [dataset])
+    return crowd?.symbols[symbol]?.bars ?? dataset.timeline[symbol]?.bars ?? []
+  }, [dataset, crowd])
 
   const getIndexLatest = useCallback((key: string) => {
     const arr = dataset.indices?.[key] ?? []
@@ -177,8 +193,11 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO }:
   }, [scenario])
 
   const symbols = useMemo(() => Object.keys(dataset.timeline), [dataset])
-  const clock = useCallback((minute: number) => clockAt(minute, market), [market])
-  const money = useCallback((amount: number, decimals = 0) => formatMoney(amount, market, decimals), [market])
+  const clock = useCallback((minute: number) => clockAt(minute, scenario.market), [scenario.market])
+  const money = useCallback((amount: number, decimals = 0) => formatMoney(amount, scenario.market, decimals), [scenario.market])
+  const marketMode = marketModeOf(state)
+  const canChangeMarketMode = state.currentMinute === 0 && state.orders.length === 0 && state.status !== 'CLOSED'
+  const setMarketMode = useCallback((mode: MarketMode) => dispatch({ type: 'SET_MARKET_MODE', mode, seed: 0 }), [dispatch])
 
   const value = useMemo<LiveSessionContextValue>(() => ({
     state, dispatch,
@@ -187,8 +206,9 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO }:
     getBars, getIndexLatest, pendingNews, whisperForMinute,
     symbols,
     journal: journaled.entries,
-    scenario, market, clock, money, resumedAt, discardSaved,
-  }), [resumedAt, discardSaved, state, journaled.entries, ltp, prevClose, pctChange, totalEquity, dayPnL, dayPnLPct, positionsValue, marginUsed, getBars, getIndexLatest, pendingNews, whisperForMinute, symbols, scenario, market, clock, money])
+    scenario, market: scenario.market, clock, money, resumedAt, discardSaved,
+    marketMode, canChangeMarketMode, setMarketMode,
+  }), [marketMode, canChangeMarketMode, setMarketMode, resumedAt, discardSaved, state, journaled.entries, ltp, prevClose, pctChange, totalEquity, dayPnL, dayPnLPct, positionsValue, marginUsed, getBars, getIndexLatest, pendingNews, whisperForMinute, symbols, scenario, clock, money])
 
   return <LiveSessionContext.Provider value={value}>{children}</LiveSessionContext.Provider>
 }

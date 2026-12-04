@@ -1,3 +1,5 @@
+import type { ReactiveMarketState } from '@/lib/market/types'
+
 // ============================================================================
 // LIVE TRADING — types
 // ============================================================================
@@ -134,6 +136,12 @@ export interface LiveSessionState {
   currentHalt: { startedAtMin: number; endsAtMin: number; level: 10 | 15 | 20 } | null
   /** per-stock volatility halts in force, by symbol (NYSE LULD-style; ADR-013) */
   symbolHalts?: Record<string, { startedAtMin: number; endsAtMin: number; movePct: number }>
+
+  /**
+   * Reactive market (ADR-015): the crowd of trader agents, present only when the
+   * session chose SET_MARKET_MODE 'reactive'. Absent = the default replay market.
+   */
+  market?: ReactiveMarketState
 
   /** equity curve points captured each minute */
   equityCurve: EquityPoint[]
