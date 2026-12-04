@@ -18,10 +18,12 @@ export interface MarketSpec {
   currencySymbol: '₹' | '$'
   /** number formatting (₹1,00,000 vs $100,000) */
   locale: 'en-IN' | 'en-US'
+  /** per-stock volatility pauses (US Limit Up-Limit Down); absent = none (ADR-013) */
+  volatilityHalts?: { bandPct: number; pauseMinutes: number }
 }
 
 export const NSE: MarketSpec = { exchange: 'NSE', tz: 'IST', openMinuteOfDay: 9 * 60 + 15, sessionMinutes: 375, currency: 'INR', currencySymbol: '₹', locale: 'en-IN' }
-export const NYSE: MarketSpec = { exchange: 'NYSE', tz: 'ET', openMinuteOfDay: 9 * 60 + 30, sessionMinutes: 390, currency: 'USD', currencySymbol: '$', locale: 'en-US' }
+export const NYSE: MarketSpec = { exchange: 'NYSE', tz: 'ET', openMinuteOfDay: 9 * 60 + 30, sessionMinutes: 390, currency: 'USD', currencySymbol: '$', locale: 'en-US', volatilityHalts: { bandPct: 0.10, pauseMinutes: 5 } }
 
 /** Session minute → "HH:MM" local market time. */
 export function clockAt(minute: number, market: MarketSpec = NSE): string {

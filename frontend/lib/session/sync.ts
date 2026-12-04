@@ -44,6 +44,8 @@ export interface SyncOptions {
   sleep?: (ms: number) => Promise<void>
   random?: () => number
   onStatus?: (status: SyncStatus, detail?: string) => void
+  /** Continue an existing server session (resume after refresh): skip what it already has. */
+  resumeSessionId?: string | null
 }
 
 export const SYNC_RETRY: RetryPolicy = { maxRetries: Infinity, baseDelayMs: 500, maxDelayMs: 15_000 }
@@ -94,6 +96,15 @@ export function createActionSync<A>(opts: SyncOptions) {
 
   async function ensureSession(): Promise<string> {
     if (sessionId) return sessionId
+    if (opts.resumeSessionId) {
+      const r = await untilAnswered(() => transport.lastSeq(opts.resumeSessionId!), errOf)
+      if (typeof r === 'number') {
+        sessionId = opts.resumeSessionId
+        sent = Math.min(Math.max(0, r + 1), entries.length)
+        return sessionId
+      }
+      // The old session can't be read (ended or gone): start a fresh one below.
+    }
     const r = await untilAnswered(() => transport.startSession(), errOf)
     if ('error' in r) return fail('start session', r.error)
     sessionId = r.id

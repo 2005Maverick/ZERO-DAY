@@ -36,7 +36,13 @@ function LiveRoomShell() {
   const [exitConfirm, setExitConfirm] = useState(false)
   const [orderCoach, setOrderCoach] = useState(false)
   const [sizingCoach, setSizingCoach] = useState(false)
-  const { state, dispatch } = useLiveSession()
+  const { state, dispatch, resumedAt, discardSaved, clock, market } = useLiveSession()
+  const [resumeNotice, setResumeNotice] = useState(false)
+
+  // A session restored after a refresh skips the walkthrough and waits, paused.
+  useEffect(() => {
+    if (resumedAt !== null) { setTutorialOpen(false); setResumeNotice(true) }
+  }, [resumedAt])
 
   // Keep the clock frozen while the pre-game tutorial is showing
   useEffect(() => {
@@ -119,6 +125,21 @@ function LiveRoomShell() {
       <OrderTypeCoach open={orderCoach} onClose={() => setOrderCoach(false)}/>
       <SizingCoach open={sizingCoach} onClose={() => setSizingCoach(false)}/>
 
+      {resumeNotice && resumedAt !== null && (
+        <div role="status" data-testid="resume-notice" style={{
+          position: 'fixed', top: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 95,
+          padding: '10px 16px', borderRadius: 8, border: '1px solid #10B981', background: 'rgba(0,20,12,0.92)',
+          color: '#E0E0E0', fontFamily: 'var(--font-inter), sans-serif', fontSize: 12, display: 'flex', gap: 12, alignItems: 'center',
+        }}>
+          <span>Session restored at {clock(resumedAt)} {market.tz} after the page reloaded. The clock is paused.</span>
+          <button onClick={() => { setResumeNotice(false); dispatch({ type: 'RESUME' }) }} style={{
+            padding: '5px 10px', borderRadius: 5, border: '1px solid #10B981', background: '#10B981', color: '#000',
+            fontWeight: 700, fontSize: 11, cursor: 'pointer',
+          }}>Resume</button>
+          <button onClick={() => setResumeNotice(false)} aria-label="Dismiss" style={{ background: 'none', border: 'none', color: '#808080', cursor: 'pointer' }}>✕</button>
+        </div>
+      )}
+
       {/* Exit confirmation */}
       {exitConfirm && (
         <div style={{
@@ -152,7 +173,7 @@ function LiveRoomShell() {
                   fontSize: '11px', fontWeight: 700, letterSpacing: '0.18em',
                   textTransform: 'uppercase', cursor: 'pointer',
                 }}>Cancel</button>
-                <button onClick={() => { setExitConfirm(false); router.push('/ledger?case=35') }} style={{
+                <button onClick={() => { setExitConfirm(false); discardSaved(); router.push('/ledger?case=35') }} style={{
                   flex: 1, padding: '11px',
                   background: 'linear-gradient(180deg, #FF1F1F, #8B0000)',
                   border: '1px solid #FF1F1F', borderRadius: '6px', color: '#E0E0E0',

@@ -51,10 +51,9 @@ const SLIDES: Slide[] = [
     id: 1, phase: 'SCENARIO', phaseLabel: 'Scenario · 1 of 3',
     title: 'March 9, 2020 — Black Monday',
     targetId: null, pos: 'center', wide: true,
-    body: 'COVID-19 is spreading globally. Overnight, Saudi Arabia and Russia failed to agree on oil production cuts — Brent crashed 30%. Indian markets are about to open. History says NIFTY will fall ~8% today. The question is: what will you do?',
+    body: 'COVID-19 is spreading globally. Overnight, Saudi Arabia and Russia failed to agree on oil production cuts — Brent crashed 30%. Indian markets are about to open, and you do not know how the day ends. The question is: what will you do?',
     bullets: [
-      'This is a simulation of a real market day — prices and news are historically accurate',
-      'Circuit breakers will halt trading when NIFTY falls −5% and −10%',
+      'This recreates a real market day — the setting and headlines are based on 9 March 2020, but the prices are a synthetic reconstruction (labelled on the scenario card)',
       'You have ₹1,00,000 and 6 stocks to trade across one session',
       'Every trade must have a written thesis — that log becomes your debrief',
     ],
@@ -64,7 +63,7 @@ const SLIDES: Slide[] = [
     id: 2, phase: 'SCENARIO', phaseLabel: 'Scenario · 2 of 3',
     title: 'Your Starting Position',
     targetId: null, pos: 'center', wide: true,
-    body: 'Market opens at 9:15 IST and closes at 15:30 IST — 375 minutes of live trading. You will watch news drop in real time, see circuit breakers fire, and decide whether to buy, hold, or sell under pressure.',
+    body: 'Market opens at 9:15 IST and closes at 15:30 IST — 375 minutes of live trading. You will watch news drop in real time and decide whether to buy, hold, or sell under pressure.',
     bullets: [
       'Cash: ₹1,00,000 — fully available at market open',
       'Stocks: 6 pre-screened NSE-listed companies across sectors',
@@ -179,9 +178,9 @@ const SLIDES: Slide[] = [
     id: 10, phase: 'INTERFACE', phaseLabel: 'Interface · 1 of 8',
     title: 'Status Indicator & Clock',
     targetId: 'hud-status', pos: 'below',
-    body: 'The pulsing dot is the market status indicator. Green = LIVE and ticking. Red = HALTED by circuit breaker. Grey = PAUSED. The clock shows simulated IST time — March 9, 2020.',
+    body: 'The pulsing dot is the market status indicator. Green = LIVE and ticking. Red = HALTED. Grey = PAUSED. The clock shows simulated IST time — March 9, 2020.',
     bullets: [
-      'When status shows HALTED, trading is suspended for 15 minutes (historically accurate)',
+      'When status shows HALTED, trading is suspended until the halt ends (the NSE market-wide breakers trigger at −10%, −15% and −20% of NIFTY)',
       'The session label COV-20 refers to this specific simulation scenario',
     ],
   },

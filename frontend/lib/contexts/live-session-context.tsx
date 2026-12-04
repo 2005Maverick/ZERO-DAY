@@ -1,13 +1,14 @@
 'use client'
 
-import { createContext, useContext, useEffect, useReducer, useRef, useCallback, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useReducer, useRef, useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { IntradayBar, LiveSessionState, NewsEvent, OrusWhisper } from '@/types/live'
 import {
   reducer, initialState, getPriceAtMinute, STARTING_CASH, type Action,
 } from '@/lib/engine/live-reducer'
 import { SCENARIOS, DEFAULT_SCENARIO, type ScenarioInfo } from '@/lib/engine/scenarios'
 import { clockAt, formatMoney, NSE, type MarketSpec } from '@/lib/engine/markets'
-import { withJournal, emptyJournal, type JournalEntry } from '@/lib/session/journal'
+import { withJournal, emptyJournal, type JournalEntry, type Journaled } from '@/lib/session/journal'
+import { loadResume, saveResume, clearResume, restoreSession } from '@/lib/session/resume'
 
 // The engine itself lives in lib/engine/live-reducer.ts (no 'use client', so the server can replay it).
 // Multi-scenario (M4, 2026-10-03, by Claude at Bhavya's request): all data comes from the
@@ -43,6 +44,10 @@ interface LiveSessionContextValue {
   clock: (minute: number) => string
   /** amount → "₹1,00,000" / "$100,000" */
   money: (amount: number, decimals?: number) => string
+  /** minute the session was restored at after a page refresh, else null */
+  resumedAt: number | null
+  /** forget the locally saved session (Exit / forfeit) */
+  discardSaved: () => void
 }
 
 const LiveSessionContext = createContext<LiveSessionContextValue | null>(null)
@@ -50,17 +55,62 @@ const LiveSessionContext = createContext<LiveSessionContextValue | null>(null)
 // Records each user action inside the reducer, so the logged minute is exact (ADR-005).
 const journaledReducer = withJournal(reducer)
 
+type RootAction = Action | { type: '__RESTORE'; journaled: Journaled<LiveSessionState, Action> }
+function rootReducer(j: Journaled<LiveSessionState, Action>, a: RootAction): Journaled<LiveSessionState, Action> {
+  return a.type === '__RESTORE' ? a.journaled : journaledReducer(j, a)
+}
+
+/** Server session id for the running session, so a restored session keeps syncing to it. */
+const serverSessionIds: Record<string, string | null> = {}
+export function noteServerSessionId(scenarioId: string, id: string | null) { serverSessionIds[scenarioId] = id }
+export function savedServerSessionId(scenarioId: string): string | null { return serverSessionIds[scenarioId] ?? null }
+
 export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO }: { children: ReactNode; scenarioId?: string }) {
   const scenario = SCENARIOS[scenarioId] ?? SCENARIOS[DEFAULT_SCENARIO]
   const { dataset, market } = scenario
-  const [journaled, dispatch] = useReducer(journaledReducer, dataset.scenarioId, id => emptyJournal<LiveSessionState, Action>(initialState(id)))
+  const [journaled, rootDispatch] = useReducer(rootReducer, dataset.scenarioId, id => emptyJournal<LiveSessionState, Action>(initialState(id)))
+  const dispatch = rootDispatch as React.Dispatch<Action>
   const state = journaled.live
   const tickRef = useRef<NodeJS.Timeout | null>(null)
+  const [ready, setReady] = useState(false)
+  const [resumedAt, setResumedAt] = useState<number | null>(null)
+  const discarded = useRef(false)
 
-  // Auto-start on mount
+  // Resume after refresh: restore a saved, unfinished session before starting a new one.
   useEffect(() => {
-    if (!state.started) dispatch({ type: 'START' })
-  }, [state.started])
+    const snap = loadResume(window.localStorage, dataset.scenarioId, Date.now())
+    const restored = snap && restoreSession(snap)
+    if (snap && restored) {
+      noteServerSessionId(dataset.scenarioId, snap.sessionId ?? null)
+      rootDispatch({ type: '__RESTORE', journaled: { live: restored.state, entries: restored.entries } })
+      setResumedAt(restored.state.currentMinute)
+    } else if (snap) {
+      clearResume(window.localStorage, dataset.scenarioId)
+    }
+    setReady(true)
+  }, [dataset.scenarioId])
+
+  // Auto-start on mount (after the resume check)
+  useEffect(() => {
+    if (ready && !state.started) dispatch({ type: 'START' })
+  }, [ready, state.started, dispatch])
+
+  // Save the journal (and the minute) so a refresh can resume; forget it once the day is over.
+  const saveBucket = Math.floor(state.currentMinute / 5)
+  useEffect(() => {
+    if (!ready || !state.started || discarded.current) return
+    if (state.status === 'CLOSED') { clearResume(window.localStorage, dataset.scenarioId); return }
+    saveResume(window.localStorage, {
+      scenarioId: dataset.scenarioId, minute: state.currentMinute, entries: journaled.entries,
+      savedAt: Date.now(), sessionId: savedServerSessionId(dataset.scenarioId),
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, journaled.entries, saveBucket, state.status, state.started, dataset.scenarioId])
+
+  const discardSaved = useCallback(() => {
+    discarded.current = true
+    clearResume(window.localStorage, dataset.scenarioId)
+  }, [dataset.scenarioId])
 
   // Tick loop based on speed
   useEffect(() => {
@@ -137,8 +187,8 @@ export function LiveSessionProvider({ children, scenarioId = DEFAULT_SCENARIO }:
     getBars, getIndexLatest, pendingNews, whisperForMinute,
     symbols,
     journal: journaled.entries,
-    scenario, market, clock, money,
-  }), [state, journaled.entries, ltp, prevClose, pctChange, totalEquity, dayPnL, dayPnLPct, positionsValue, marginUsed, getBars, getIndexLatest, pendingNews, whisperForMinute, symbols, scenario, market, clock, money])
+    scenario, market, clock, money, resumedAt, discardSaved,
+  }), [resumedAt, discardSaved, state, journaled.entries, ltp, prevClose, pctChange, totalEquity, dayPnL, dayPnLPct, positionsValue, marginUsed, getBars, getIndexLatest, pendingNews, whisperForMinute, symbols, scenario, market, clock, money])
 
   return <LiveSessionContext.Provider value={value}>{children}</LiveSessionContext.Provider>
 }

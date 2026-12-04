@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Eye, Briefcase, FileText, Newspaper, BookOpen } from 'lucide-react'
 import { useLiveSession } from '@/lib/contexts/live-session-context'
 import { useTracer } from '@/lib/behavior/tracer'
+import { isSymbolHalted, reservedCash } from '@/lib/engine/live-reducer'
 
 const SECTOR_COLOR: Record<string, string> = {
   airlines: '#3B82F6', pharma: '#10B981', energy: '#E11D48',
@@ -126,6 +127,12 @@ function WatchPanel() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: accent }}/>
               <span style={{ fontFamily: 'var(--font-fraunces), serif', fontWeight: 700, fontSize: '13px', color: '#E0E0E0' }}>{sym}</span>
+              {isSymbolHalted(state, sym) && (
+                <span data-testid={`halt-${sym}`} title="Volatility halt (Limit Up-Limit Down): no trading in this stock for 5 minutes" style={{
+                  fontFamily: 'var(--font-jetbrains), monospace', fontSize: '9px', fontWeight: 700, letterSpacing: '0.08em',
+                  color: '#FFB830', border: '1px solid #FFB830', borderRadius: '3px', padding: '1px 4px',
+                }}>HALTED</span>
+              )}
             </div>
             <span style={{ fontFamily: 'var(--font-jetbrains), monospace', fontSize: '12px', color: '#E0E0E0', fontWeight: 600 }}>
               {market.currencySymbol}{price.toFixed(2)}
@@ -161,7 +168,7 @@ function PositionsPanel() {
       }}>
         <KV label="Holdings" value={`${market.currencySymbol}${positionsValue.toFixed(0)}`}/>
         <KV label="Margin" value={`${market.currencySymbol}${marginUsed.toFixed(0)}`}/>
-        <KV label="Cash free" value={`${market.currencySymbol}${state.cash.toFixed(0)}`}/>
+        <KV label="Cash free" value={`${market.currencySymbol}${(state.cash - reservedCash(state)).toFixed(0)}`}/>
         <KV label="Realised P&L" value={`${state.realisedPnL >= 0 ? '+' : ''}${market.currencySymbol}${state.realisedPnL.toFixed(0)}`} color={state.realisedPnL >= 0 ? '#00C853' : '#FF1F1F'}/>
       </div>
 

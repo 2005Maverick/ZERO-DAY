@@ -111,7 +111,7 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
       if (!state.currentHalt) return state
       // Jump time forward to halt end, resume LIVE
       const next = state.currentHalt.endsAtMin
-      return { ...state, currentMinute: next, currentHalt: null, status: 'LIVE' }
+      return fireNews({ ...state, currentMinute: next, currentHalt: null, status: 'LIVE' })
     }
 
     case 'TICK': {
@@ -144,9 +144,18 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
         }
       }
 
+      // News fires at its minute (AUDIT §1.4 #2: firedNewsIds was never written).
+      // `<=` so a SKIP_HALT jump can't skip a headline.
+      working = fireNews(working)
+
+      // Per-stock volatility halts (LULD-style, ADR-013): only for markets that define them.
+      working = updateSymbolHalts(working)
+
       // Match pending orders only when actively LIVE (not halted)
       if (working.status === 'LIVE') {
         working = matchOrders(working)
+        // Position stops set with SET_STOP now execute (AUDIT §1.4 #1).
+        working = triggerPositionStops(working)
       }
 
       // Capture equity point every minute
@@ -172,11 +181,18 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
         status: 'PENDING',
         placedAtMin: state.currentMinute,
       }
-      // Validate funds for BUY
+      if (!(order.quantity > 0) || !Number.isFinite(order.quantity)) {
+        return { ...state, orders: [...state.orders, { ...order, status: 'REJECTED', reason: 'Quantity must be positive' }] }
+      }
+      if (isSymbolHalted(state, order.symbol)) {
+        return { ...state, orders: [...state.orders, { ...order, status: 'REJECTED', reason: 'Stock is in a volatility halt' }] }
+      }
+      // Validate funds for BUY. Cash already promised to pending buys is reserved
+      // (AUDIT §1.4 #3: several pending buys could each pass and all fill).
       if (order.side === 'BUY') {
-        const refPrice = order.price ?? getPriceAtMinute(order.symbol, state.currentMinute, state.scenarioId)
+        const refPrice = orderRefPrice(order, state)
         const cost = order.quantity * refPrice
-        if (cost > state.cash) {
+        if (cost > state.cash - reservedCash(state)) {
           // Reject
           return {
             ...state,
@@ -187,7 +203,8 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
       // Validate qty for SELL
       if (order.side === 'SELL') {
         const pos = state.positions[order.symbol]
-        if (!pos || pos.qty < order.quantity) {
+        // Shares already promised to pending sells can't be sold twice (AUDIT §1.4 #4).
+        if (!pos || pos.qty - pendingSellQty(state, order.symbol) < order.quantity) {
           return {
             ...state,
             orders: [...state.orders, { ...order, status: 'REJECTED', reason: 'Position too small to sell' }],
@@ -231,6 +248,7 @@ function matchOrders(state: LiveSessionState): LiveSessionState {
   let realisedPnL = state.realisedPnL
   const orders = state.orders.map(o => {
     if (o.status !== 'PENDING') return o
+    if (isSymbolHalted(state, o.symbol)) return o
     const price = getPriceAtMinute(o.symbol, state.currentMinute, state.scenarioId)
     let fill = false
     let fillPrice = price
@@ -248,6 +266,13 @@ function matchOrders(state: LiveSessionState): LiveSessionState {
 
     // Apply fill to portfolio
     const cost = o.quantity * fillPrice
+    if (o.side === 'BUY' && cost > cash + 1e-9) {
+      return { ...o, status: 'REJECTED' as const, reason: 'Insufficient funds at fill' }
+    }
+    if (o.side === 'SELL' && !(positions[o.symbol]?.qty > 0)) {
+      return { ...o, status: 'REJECTED' as const, reason: 'No shares left to sell at fill' }
+    }
+    let filledQty = o.quantity
     if (o.side === 'BUY') {
       const cur = positions[o.symbol]
       if (cur && cur.qty > 0) {
@@ -265,6 +290,7 @@ function matchOrders(state: LiveSessionState): LiveSessionState {
       const cur = positions[o.symbol]
       if (cur) {
         const closeQty = Math.min(cur.qty, o.quantity)
+        filledQty = closeQty
         const realised = (fillPrice - cur.avgPrice) * closeQty
         realisedPnL += realised
         const remaining = cur.qty - closeQty
@@ -276,7 +302,7 @@ function matchOrders(state: LiveSessionState): LiveSessionState {
         cash += closeQty * fillPrice
       }
     }
-    return { ...o, status: 'FILLED' as const, filledAtMin: state.currentMinute, filledPrice: fillPrice }
+    return { ...o, status: 'FILLED' as const, filledAtMin: state.currentMinute, filledPrice: fillPrice, filledQty }
   })
 
   return { ...state, orders, cash, positions, realisedPnL }
@@ -295,4 +321,93 @@ function squareOffAtMinute(state: LiveSessionState, minute: number): LiveSession
     cash += p.qty * ltp
   }
   return { ...state, cash, positions: {}, realisedPnL }
+}
+
+// ─── Helpers added 2026-12-04 (engine fixes, AUDIT §1.4 #1–#4, ADR-013) ─────
+
+/** Price used to reserve cash for a BUY: its limit, else its trigger, else the last price. */
+function orderRefPrice(o: Pick<Order, 'price' | 'triggerPrice' | 'symbol'>, state: LiveSessionState): number {
+  return o.price ?? o.triggerPrice ?? getPriceAtMinute(o.symbol, state.currentMinute, state.scenarioId)
+}
+
+/** Cash promised to pending BUY orders. */
+export function reservedCash(state: LiveSessionState): number {
+  let r = 0
+  for (const o of state.orders) if (o.status === 'PENDING' && o.side === 'BUY') r += o.quantity * orderRefPrice(o, state)
+  return r
+}
+
+/** Shares promised to pending SELL orders on one symbol. */
+export function pendingSellQty(state: LiveSessionState, symbol: string): number {
+  let q = 0
+  for (const o of state.orders) if (o.status === 'PENDING' && o.side === 'SELL' && o.symbol === symbol) q += o.quantity
+  return q
+}
+
+function fireNews(state: LiveSessionState): LiveSessionState {
+  const fired = new Set(state.firedNewsIds)
+  const due = scenarioOf(state.scenarioId).dataset.news
+    .filter(n => n.fireAt <= state.currentMinute && !fired.has(n.id))
+    .sort((a, b) => a.fireAt - b.fireAt)
+    .map(n => n.id)
+  return due.length ? { ...state, firedNewsIds: [...state.firedNewsIds, ...due] } : state
+}
+
+/** A position stop sells the whole position at market once the price is at or below it. */
+function triggerPositionStops(state: LiveSessionState): LiveSessionState {
+  let working = state
+  for (const sym of Object.keys(state.positions).sort()) {
+    const p = working.positions[sym]
+    if (!p || !(p.qty > 0) || p.stopPrice == null) continue
+    if (isSymbolHalted(working, sym)) continue
+    const price = getPriceAtMinute(sym, working.currentMinute, working.scenarioId)
+    if (price > p.stopPrice) continue
+    const free = p.qty - pendingSellQty(working, sym)
+    if (free <= 0) continue
+    const stopOrder: Order = {
+      id: `o${working.orders.length + 1}`, symbol: sym, side: 'SELL', type: 'SL-M', validity: 'DAY',
+      quantity: free, triggerPrice: p.stopPrice, status: 'PENDING', placedAtMin: working.currentMinute,
+      reason: 'Stop-loss triggered', origin: 'stop',
+    }
+    working = matchOrders({ ...working, orders: [...working.orders, stopOrder] })
+    const after = working.positions[sym]
+    if (after) working = { ...working, positions: { ...working.positions, [sym]: { ...after, stopPrice: undefined } } }
+  }
+  return working
+}
+
+// ─── Per-stock volatility halts (LULD-style) ────────────────
+// US "Limit Up-Limit Down": a stock pauses 5 minutes when its price moves outside
+// a band around its reference price (here: the previous 5-minute bar's close).
+// Band 10% for non-S&P 500 stocks over $3, doubled in the first 15 and last 25
+// minutes. Only markets with `market.volatilityHalts` use it (NYSE scenarios).
+
+export function isSymbolHalted(state: LiveSessionState, symbol: string): boolean {
+  const h = state.symbolHalts?.[symbol]
+  return !!h && state.currentMinute < h.endsAtMin
+}
+
+function updateSymbolHalts(state: LiveSessionState): LiveSessionState {
+  const sc = scenarioOf(state.scenarioId)
+  const rule = sc.market.volatilityHalts
+  if (!rule) return state
+  const m = state.currentMinute
+  const halts = { ...(state.symbolHalts ?? {}) }
+  let changed = false
+  for (const sym of Object.keys(halts)) {
+    if (m >= halts[sym].endsAtMin) { delete halts[sym]; changed = true }
+  }
+  if (m < 5 || m % 5 !== 0) return changed ? { ...state, symbolHalts: halts } : state
+  const edge = m < 15 || m >= sc.market.sessionMinutes - 25
+  const band = rule.bandPct * (edge ? 2 : 1)
+  for (const sym of Object.keys(sc.dataset.timeline)) {
+    if (halts[sym]) continue
+    const ref = getPriceAtMinute(sym, m - 5, state.scenarioId)
+    const now = getPriceAtMinute(sym, m, state.scenarioId)
+    if (ref > 0 && Math.abs(now / ref - 1) > band) {
+      halts[sym] = { startedAtMin: m, endsAtMin: m + rule.pauseMinutes, movePct: now / ref - 1 }
+      changed = true
+    }
+  }
+  return changed ? { ...state, symbolHalts: halts } : state
 }

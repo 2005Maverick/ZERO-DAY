@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useLiveSession } from '@/lib/contexts/live-session-context'
+import { useLiveSession, noteServerSessionId, savedServerSessionId } from '@/lib/contexts/live-session-context'
 import { createClient } from '@/lib/supabase/client'
 import { DEMO_MODE } from '@/lib/auth/demo'
 import { createActionSync, type ActionSync } from './sync'
@@ -14,7 +14,10 @@ import { supabaseTransport } from './supabase-transport'
  * 'v2.3' = multi-scenario engine: prices, session length and circuits per scenario (M4, ADR-011).
  *   COV-20 replays are unchanged; the version records that new scenarios exist.
  */
-export const ENGINE_VERSION = 'v2.3'
+// 'v2.4' = engine fixes 2026-12-04 (ADR-013): position stops execute, news recorded as fired,
+//   cash reserved for pending buys, no double sells, LULD halts on NYSE, COV-20 halt removed.
+//   Replaying a v2.3 log through v2.4 can differ; stored scorecards are kept as computed.
+export const ENGINE_VERSION = 'v2.4'
 
 /**
  * Sends the session journal to Supabase (3.3, ADR-005). Use inside LiveSessionProvider.
@@ -44,7 +47,11 @@ export function useSessionSync(): ActionSync | null {
     if (!syncRef.current) {
       syncRef.current = createActionSync({
         transport: supabaseTransport(createClient(), { scenarioId: state.scenarioId, engineVersion: ENGINE_VERSION }),
-        onStatus: (s, detail) => { if (s === 'failed') console.warn('[session-sync] stopped:', detail) },
+        resumeSessionId: savedServerSessionId(state.scenarioId),
+        onStatus: (s, detail) => {
+          if (s === 'failed') console.warn('[session-sync] stopped:', detail)
+          noteServerSessionId(state.scenarioId, syncRef.current?.sessionId() ?? null)
+        },
       })
       setSync(syncRef.current)
     }

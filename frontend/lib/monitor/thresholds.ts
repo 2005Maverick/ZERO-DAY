@@ -12,6 +12,12 @@ export const MONITOR_THRESHOLDS = {
    * below the previous close — the red % change the HUD shows — …
    */
   panicDayDropPct: 0.05,
+  /**
+   * Per-stock baseline (ADR-014): "red" also means at least this many of the stock's
+   * normal daily moves (σ of the 20 days before). A 5% drop is a panic for HDFC Bank
+   * (σ ≈ 0.9%) but an ordinary day for GameStop (σ ≈ 20%).
+   */
+  panicVolMultiple: 2,
   /** …and still falling: price now < price this many minutes ago. */
   panicLookbackMin: 15,
   /** revenge_trade: a BUY this soon after a loss-making SELL… */

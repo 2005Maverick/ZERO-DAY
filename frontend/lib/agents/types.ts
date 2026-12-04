@@ -43,6 +43,8 @@ export interface ScenarioDataset {
   indices?: Record<string, { minute: number; value: number; pctChange: number }[]>
   /** Trading hours and currency (M4). Absent = NSE, as for COV-20. */
   market?: MarketSpec
+  /** Each stock's normal daily volatility before the day (σ of daily log returns; ADR-014). */
+  baselineVol?: Record<string, number>
 }
 
 export interface ToolContext {

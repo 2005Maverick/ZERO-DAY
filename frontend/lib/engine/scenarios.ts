@@ -10,6 +10,17 @@ import { GME21_MANIFEST } from '@/lib/data/scenarios/gme-21/manifest'
 import tax19Daily from '@/lib/data/scenarios/tax-19/daily.json'
 import elec24Daily from '@/lib/data/scenarios/elec-24/daily.json'
 import gme21Daily from '@/lib/data/scenarios/gme-21/daily.json'
+import cov20Vol from '@/lib/data/scenarios/cov-20/volatility.json'
+import tax19Vol from '@/lib/data/scenarios/tax-19/volatility.json'
+import elec24Vol from '@/lib/data/scenarios/elec-24/volatility.json'
+import gme21Vol from '@/lib/data/scenarios/gme-21/volatility.json'
+
+interface VolatilityFile { stocks: Record<string, { dailyVol: number }> }
+/** Attaches each stock's pre-scenario daily volatility (scripts/fetch-baseline-vol.mjs, ADR-014). */
+export function withBaselineVol(info: ScenarioInfo, file: VolatilityFile): ScenarioInfo {
+  const baselineVol = Object.fromEntries(Object.entries(file.stocks).map(([s, v]) => [s, v.dailyVol]))
+  return { ...info, dataset: { ...info.dataset, baselineVol } }
+}
 
 // ============================================================================
 // The scenario registry (4.5, ADR-009/011), by sessions.scenario_id. The engine,
@@ -51,7 +62,7 @@ function fromManifest(m: ScenarioManifest, daily: DailyFile): ScenarioInfo {
   }
 }
 
-export const SCENARIOS: Record<string, ScenarioInfo> = {
+const BASE_SCENARIOS: Record<string, ScenarioInfo> = {
   'COV-20': {
     dataset: { ...COV20_DATASET, market: NSE },
     label: 'Covid Day Zero: 9 March 2020, NSE (India)',
@@ -60,7 +71,7 @@ export const SCENARIOS: Record<string, ScenarioInfo> = {
     subtitle: 'The day the pandemic hit Indian markets',
     dateLabel: '9 March 2020',
     difficulty: 3,
-    objective: 'A crash with a circuit-breaker halt. Protect capital, find what holds up.',
+    objective: 'A crash that keeps getting worse. Protect capital, find what holds up.',
     briefing: 'Covid-19 is spreading fast outside China; Italy is locking down its north, and oil prices collapsed over the weekend as Saudi Arabia and Russia fell out. Asian markets are sharply lower.',
     dataNote: 'Prices are a synthetic reconstruction of the day (one shared crash curve plus noise), not recorded market data. See docs/AUDIT.md §1.',
     names: { INDIGO: 'InterGlobe Aviation', SUNPHARMA: 'Sun Pharma', RELIANCE: 'Reliance Industries', HDFCBANK: 'HDFC Bank', TITAN: 'Titan Company', TCS: 'Tata Consultancy Services' },
@@ -71,6 +82,12 @@ export const SCENARIOS: Record<string, ScenarioInfo> = {
   'ELEC-24': fromManifest(ELEC24_MANIFEST, elec24Daily as DailyFile),
   'GME-21': fromManifest(GME21_MANIFEST, gme21Daily as DailyFile),
 }
+
+const VOL: Record<string, VolatilityFile> = { 'COV-20': cov20Vol, 'TAX-19': tax19Vol, 'ELEC-24': elec24Vol, 'GME-21': gme21Vol }
+
+export const SCENARIOS: Record<string, ScenarioInfo> = Object.fromEntries(
+  Object.entries(BASE_SCENARIOS).map(([id, info]) => [id, VOL[id] ? withBaselineVol(info, VOL[id]) : info]),
+)
 
 /** The proposal's other scenarios, and why each is out of scope (ADR-009). */
 export const OUT_OF_SCOPE: { id: string; title: string; reason: string }[] = [

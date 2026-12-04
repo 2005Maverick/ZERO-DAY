@@ -1,0 +1,57 @@
+{
+  "scenarioId": "COV-20",
+  "date": "2020-03-09",
+  "fetchedAt": "2026-12-04T17:05:04.867Z",
+  "method": "sample standard deviation of 20 daily close-to-close log returns ending the trading day before 2020-03-09",
+  "source": "Yahoo Finance chart API (daily closes)",
+  "stocks": {
+    "INDIGO": {
+      "ticker": "INDIGO.NS",
+      "dailyVol": 0.02229,
+      "days": 20,
+      "from": "2020-02-06",
+      "to": "2020-03-06",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/INDIGO.NS?period1=1578528000&period2=1583712000&interval=1d"
+    },
+    "SUNPHARMA": {
+      "ticker": "SUNPHARMA.NS",
+      "dailyVol": 0.0247,
+      "days": 20,
+      "from": "2020-02-06",
+      "to": "2020-03-06",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/SUNPHARMA.NS?period1=1578528000&period2=1583712000&interval=1d"
+    },
+    "RELIANCE": {
+      "ticker": "RELIANCE.NS",
+      "dailyVol": 0.01745,
+      "days": 20,
+      "from": "2020-02-06",
+      "to": "2020-03-06",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/RELIANCE.NS?period1=1578528000&period2=1583712000&interval=1d"
+    },
+    "HDFCBANK": {
+      "ticker": "HDFCBANK.NS",
+      "dailyVol": 0.00942,
+      "days": 20,
+      "from": "2020-02-06",
+      "to": "2020-03-06",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/HDFCBANK.NS?period1=1578528000&period2=1583712000&interval=1d"
+    },
+    "TITAN": {
+      "ticker": "TITAN.NS",
+      "dailyVol": 0.01422,
+      "days": 20,
+      "from": "2020-02-06",
+      "to": "2020-03-06",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/TITAN.NS?period1=1578528000&period2=1583712000&interval=1d"
+    },
+    "TCS": {
+      "ticker": "TCS.NS",
+      "dailyVol": 0.01742,
+      "days": 20,
+      "from": "2020-02-06",
+      "to": "2020-03-06",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/TCS.NS?period1=1578528000&period2=1583712000&interval=1d"
+    }
+  }
+}

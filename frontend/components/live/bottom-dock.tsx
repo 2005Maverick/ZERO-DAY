@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import { ShoppingCart, BookText, GraduationCap } from 'lucide-react'
 import { useLiveSession } from '@/lib/contexts/live-session-context'
 import type { OrderType, OrderSide } from '@/types/live'
+import { reservedCash, pendingSellQty, isSymbolHalted, STARTING_CASH } from '@/lib/engine/live-reducer'
+import { clockAt } from '@/lib/engine/markets'
 
 type Tab = 'ticket' | 'journal' | 'lessons'
 
@@ -100,14 +102,19 @@ function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach
   const price = Math.max(0, parseFloat(priceStr) || 0)
   const trigger = Math.max(0, parseFloat(triggerStr) || 0)
 
-  const refPrice = type === 'MARKET' ? last : price
+  const refPrice = type === 'MARKET' ? last : type === 'SL-M' ? trigger : price
   const cost = qty * refPrice
-  const cashAfter = state.cash - cost
-  const sizeFraction = cost / 100000
-  const exceedsCash = side === 'BUY' && cost > state.cash
+  // Cash already promised to pending buys is not available again (engine fix #3).
+  const reserved = reservedCash(state)
+  const available = state.cash - reserved
+  const cashAfter = available - cost
+  const sizeFraction = cost / STARTING_CASH
+  const exceedsCash = side === 'BUY' && cost > available
   const tooBig = sizeFraction > 0.40
   const positionForSymbol = state.positions[symbol]
-  const sellExceedsPosition = side === 'SELL' && (!positionForSymbol || qty > positionForSymbol.qty)
+  const sellable = (positionForSymbol?.qty ?? 0) - pendingSellQty(state, symbol)
+  const symbolHalted = isSymbolHalted(state, symbol)
+  const sellExceedsPosition = side === 'SELL' && qty > sellable
 
   // Validation
   const qtyValid = qty > 0
@@ -119,7 +126,8 @@ function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach
     : !priceValid ? 'Limit price must be greater than 0'
     : !triggerValid ? 'Trigger price must be greater than 0'
     : exceedsCash ? `Insufficient funds — short by ${market.currencySymbol}${Math.abs(cashAfter).toFixed(0)}`
-    : sellExceedsPosition ? `You only hold ${positionForSymbol?.qty ?? 0} shares of ${symbol}`
+    : sellExceedsPosition ? (sellable < (positionForSymbol?.qty ?? 0) ? `Only ${Math.max(0, sellable)} of your ${positionForSymbol?.qty} ${symbol} shares are free — the rest are in pending sell orders` : `You only hold ${positionForSymbol?.qty ?? 0} shares of ${symbol}`)
+    : symbolHalted ? `${symbol} is paused by a volatility halt — orders reopen at ${clockAt(state.symbolHalts![symbol].endsAtMin, market)} ${market.tz}`
     : !sessionLive ? state.status === 'HALTED' ? 'Trading halted — wait for resumption' : state.status === 'CLOSED' ? 'Market closed' : state.status === 'PAUSED' ? 'Resume the simulation to place orders' : 'Pre-market — wait for the bell'
     : null
 

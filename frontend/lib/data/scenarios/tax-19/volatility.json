@@ -1,0 +1,57 @@
+{
+  "scenarioId": "TAX-19",
+  "date": "2019-09-20",
+  "fetchedAt": "2026-12-04T17:05:06.083Z",
+  "method": "sample standard deviation of 20 daily close-to-close log returns ending the trading day before 2019-09-20",
+  "source": "Yahoo Finance chart API (daily closes)",
+  "stocks": {
+    "HDFCBANK": {
+      "ticker": "HDFCBANK.NS",
+      "dailyVol": 0.01338,
+      "days": 20,
+      "from": "2019-08-20",
+      "to": "2019-09-19",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/HDFCBANK.NS?period1=1563753600&period2=1568937600&interval=1d"
+    },
+    "ICICIBANK": {
+      "ticker": "ICICIBANK.NS",
+      "dailyVol": 0.02216,
+      "days": 20,
+      "from": "2019-08-20",
+      "to": "2019-09-19",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/ICICIBANK.NS?period1=1563753600&period2=1568937600&interval=1d"
+    },
+    "MARUTI": {
+      "ticker": "MARUTI.NS",
+      "dailyVol": 0.02293,
+      "days": 20,
+      "from": "2019-08-20",
+      "to": "2019-09-19",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/MARUTI.NS?period1=1563753600&period2=1568937600&interval=1d"
+    },
+    "BAJFINANCE": {
+      "ticker": "BAJFINANCE.NS",
+      "dailyVol": 0.02005,
+      "days": 20,
+      "from": "2019-08-20",
+      "to": "2019-09-19",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/BAJFINANCE.NS?period1=1563753600&period2=1568937600&interval=1d"
+    },
+    "ASIANPAINT": {
+      "ticker": "ASIANPAINT.NS",
+      "dailyVol": 0.01202,
+      "days": 20,
+      "from": "2019-08-20",
+      "to": "2019-09-19",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/ASIANPAINT.NS?period1=1563753600&period2=1568937600&interval=1d"
+    },
+    "TCS": {
+      "ticker": "TCS.NS",
+      "dailyVol": 0.01038,
+      "days": 20,
+      "from": "2019-08-20",
+      "to": "2019-09-19",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/TCS.NS?period1=1563753600&period2=1568937600&interval=1d"
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "scenarioId": "GME-21",
+  "date": "2021-01-27",
+  "fetchedAt": "2026-12-04T17:05:08.654Z",
+  "method": "sample standard deviation of 20 daily close-to-close log returns ending the trading day before 2021-01-27",
+  "source": "Yahoo Finance chart API (daily closes)",
+  "stocks": {
+    "GME": {
+      "ticker": "GME",
+      "dailyVol": 0.20011,
+      "days": 20,
+      "from": "2020-12-24",
+      "to": "2021-01-26",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/GME?period1=1606521600&period2=1611705600&interval=1d"
+    },
+    "AMC": {
+      "ticker": "AMC",
+      "dailyVol": 0.09402,
+      "days": 20,
+      "from": "2020-12-24",
+      "to": "2021-01-26",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/AMC?period1=1606521600&period2=1611705600&interval=1d"
+    },
+    "BB": {
+      "ticker": "BB",
+      "dailyVol": 0.08402,
+      "days": 20,
+      "from": "2020-12-24",
+      "to": "2021-01-26",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/BB?period1=1606521600&period2=1611705600&interval=1d"
+    },
+    "NOK": {
+      "ticker": "NOK",
+      "dailyVol": 0.03572,
+      "days": 20,
+      "from": "2020-12-24",
+      "to": "2021-01-26",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/NOK?period1=1606521600&period2=1611705600&interval=1d"
+    },
+    "AAPL": {
+      "ticker": "AAPL",
+      "dailyVol": 0.02174,
+      "days": 20,
+      "from": "2020-12-24",
+      "to": "2021-01-26",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?period1=1606521600&period2=1611705600&interval=1d"
+    },
+    "SPY": {
+      "ticker": "SPY",
+      "dailyVol": 0.00706,
+      "days": 20,
+      "from": "2020-12-24",
+      "to": "2021-01-26",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/SPY?period1=1606521600&period2=1611705600&interval=1d"
+    }
+  }
+}

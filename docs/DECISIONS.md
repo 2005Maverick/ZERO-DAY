@@ -421,3 +421,30 @@ The Coach is told to name repetition ("the third time today"). The numbers are i
 - Per-user, not global: the free tier's per-minute limit is still shared by all users (ADR-008).
 - "Tools" for the Coach became inputs, which keeps it at one call (latency, ADR-002).
 - 2.2 "Monitor tools" is likewise met by the rule context (position, portfolio, clock, scenario). Monitor is deterministic and calls nothing.
+
+## ADR-013 — Engine fixes: stops, news, cash, sells, halts, resume
+
+**Date:** 2026-12-04 · **Roadmap:** P2 (AUDIT §1.4 #1–#4, #7), viva Q39 · **Decided by:** Claude, under the owner's "build and fix everything" instruction (reviewable)
+
+**Context:** the 2026-09-23 audit found engine bugs that were never fixed. On 2026-12-04 each was reproduced against the real reducer: a position stop at ₹1,226 did not sell at ₹1,219; `firedNewsIds` stayed empty for a whole day; two limit buys left cash at −₹67,813; two sells of the same 5 shares were both FILLED.
+
+**Choices:**
+- **Position stops execute.** On each live tick, a position whose price is at or below its `stopPrice` is sold at market by an engine-generated `SL-M` order (`origin: 'stop'`, deterministic id), then the stop is cleared.
+- **News is recorded as fired** at its minute (`fireAt <= minute`, so a halt skip can't jump over a headline).
+- **Cash is reserved** for pending buys (limit price, else trigger, else last price). A buy that still can't be paid for at fill is REJECTED, so cash never goes negative.
+- **No double sells.** Shares in pending sells can't be sold again; a sell that finds no shares at fill is REJECTED; `filledQty` records what really filled.
+- **Circuit breakers follow NSE rules** (10/15/20% of the index). COV-20's "5% halt" was not an NSE rule and NIFTY did not halt on 9 March 2020, so it was removed, with the texts that described it.
+- **Per-stock volatility halts (NYSE):** a stock that moves more than 10% from its previous 5-minute close pauses for 5 minutes (band doubled in the first 15 and last 25 minutes), modelled on US Limit Up-Limit Down. On GME-21 these pauses come from the reconstructed path, so their times are approximate.
+- **Resume after refresh:** the journal is saved locally; on reload it is replayed to the saved minute and the session continues paused, syncing to the same server session.
+
+**Consequences:** `ENGINE_VERSION` = `v2.4`. Replaying a `v2.3` log through `v2.4` can differ; stored scorecards stay as computed. Tests: `lib/engine/engine-fixes.test.ts` (7 of 11 fail on the old engine), `lib/session/resume.test.ts`.
+
+## ADR-014 — panic_sell uses each stock's normal volatility
+
+**Date:** 2026-12-04 · **Roadmap:** viva Q40 future work · **Decided by:** Claude (reviewable)
+
+**Context:** a flat 5% "red" threshold treats a 5% drop the same for HDFC Bank (normal daily move ≈ 0.9%) and GameStop (≈ 20%).
+
+**Choice:** "red" = the larger of 5% and 2 × the stock's daily volatility over the 20 trading days before the scenario (`scripts/fetch-baseline-vol.mjs`, Yahoo daily closes, committed with provenance; no lookahead). For COV-20's stocks 2σ is under 5%, so COV-20 behaviour is unchanged.
+
+**Consequences:** new facts on the event (`redThresholdPct`, `normalDailyMovePct`); 2σ is a provisional design parameter like the other thresholds.
