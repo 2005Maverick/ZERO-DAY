@@ -1,6 +1,7 @@
 'use client'
 
 import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { BookOpen, Library, Activity, BarChart3, Home, TrendingUp, LayoutDashboard, Trophy, User, Settings } from 'lucide-react'
 import { useProgress } from '@/lib/progress/use-progress'
 
@@ -33,6 +34,15 @@ export function GlobalNav({ accent = 'D4A04D', variant = 'glass' }: Props) {
   // Debrief opens the day you last finished (it was hard-wired to COV-20).
   const { sessions } = useProgress()
   const lastScenario = sessions.at(-1)?.result.scenarioId ?? 'COV-20'
+  // 10 items: below 1180px the tab labels collapse to icons (title/aria-label keep the names).
+  const [compact, setCompact] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1180px)')
+    const update = () => setCompact(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
   const hrefOf = (item: NavItem) => (item.label === 'Debrief' ? `/sim/${lastScenario}/debrief` : item.href)
 
   return (
@@ -74,6 +84,8 @@ export function GlobalNav({ accent = 'D4A04D', variant = 'glass' }: Props) {
           return (
             <button
               key={item.href}
+              title={item.label}
+              aria-label={item.label}
               onClick={() => router.push(hrefOf(item))}
               style={{
                 display: 'flex', alignItems: 'center', gap: '7px',
@@ -100,7 +112,7 @@ export function GlobalNav({ accent = 'D4A04D', variant = 'glass' }: Props) {
               }}
             >
               <Icon size={11}/>
-              {item.label}
+              {!compact && item.label}
             </button>
           )
         })}
