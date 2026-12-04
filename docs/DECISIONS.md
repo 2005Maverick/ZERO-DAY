@@ -448,3 +448,44 @@ The Coach is told to name repetition ("the third time today"). The numbers are i
 **Choice:** "red" = the larger of 5% and 2 × the stock's daily volatility over the 20 trading days before the scenario (`scripts/fetch-baseline-vol.mjs`, Yahoo daily closes, committed with provenance; no lookahead). For COV-20's stocks 2σ is under 5%, so COV-20 behaviour is unchanged.
 
 **Consequences:** new facts on the event (`redThresholdPct`, `normalDailyMovePct`); 2σ is a provisional design parameter like the other thresholds.
+
+## ADR-015 — Agent-based reactive market
+
+**Status:** proposed (opt-in; replay stays the default)
+**Date:** 2026-12-04 · **Roadmap:** synopsis objective "a market that reacts to the player" and its realism evaluation · **Decided by:** Claude, under the owner's build instruction (reviewable)
+
+**Context:**
+- The synopsis promises a market whose prices respond to the trader. Until now prices were a fixed replay (ADR-009/011): the player's orders never moved them, so a ₹1 lakh panic sale cost nothing in slippage and nobody reacted to it.
+- Any new market must keep event sourcing exact (ADR-003/005): the server replays the journal to re-check Monitor, run Research and score the session. So the market must be a pure function of (scenario, seed, journaled user actions).
+- Engine invariants from ADR-013 must hold; existing logs must replay unchanged; per-tick work must stay small (ticks every 150–1500 ms in the browser).
+
+**Options:**
+- (a) Price impact only: shift the replay path by the player's net flow, decaying. Simple, but no one "reacts"; impact is a formula, not an outcome.
+- (b) A full limit order book with resting agent orders. Most faithful, but state grows with resting orders, and calibration to the real day is hard.
+- (c) **A crowd of heterogeneous agents trading market orders against a market maker's ladder**, with the scenario's path as the anchor traders' calibration target (in the spirit of Chiarella–Iori / LeBaron agent-based markets: fundamentalists + chartists + noise, with a liquidity provider).
+
+**Choice: (c), opt-in per session.**
+- **Agents** (`lib/market/reactive.ts`; parameters in `lib/market/calibration.ts`, all provisional):
+  - *market maker:* quotes a ladder around the last price; spread widens and depth thins with its volatility estimate and with |inventory|; lays off 10% of inventory per minute. It does not shift its centre with inventory: tried, it made returns trend (lag-1 ACF 0.1–0.2) because no agent here trades on quote levels;
+  - *anchor (value) traders:* 3, each sees the scenario path at the current minute with its own error and closes part of the gap. **The real/reconstructed path is the crowd's calibration target, not the tape;**
+  - *momentum chasers* (2), *contrarian bargain hunters* (buy sharp drops vs a slow average), *forced flow* (a 1-minute move beyond 2.5σ queues margin-call selling, or short covering after a spike, released over the next minutes, so cascades can happen), *noise traders* (Pareto-sized, busier when volatile).
+  - Orders arrive in a seeded random order; each walks the book; the maker re-quotes after each one.
+- **The player's orders walk the same book** inside the reducer (`matchOrders`): fill = volume-weighted price of the levels taken; a LIMIT/SL that can't fill its whole quantity within its limit stays pending (no partial fills); a market BUY whose own impact makes it unaffordable is REJECTED ("your order moved the price"), so cash never goes negative. Square-off at the bell uses the last price (no impact).
+- **Liquidity is scaled to the player, not to real volume:** 2,000 (currency) per level at the touch, growing 50% per level. A real ₹1 lakh order would not move HDFC Bank; here it does, by design, so the lesson is visible. The UI says prices are simulated.
+- **Mode, journaled:** `SET_MARKET_MODE {mode, seed?}`, accepted only at minute 0 with no orders (else a no-op, still logged like other no-ops). State gains `market` only in reactive mode; replay-mode states are byte-identical to before. The UI uses seed 0 (the same crowd for everyone, so sessions are comparable). Chosen from the walkthrough's "Market for this session" panel or `/sim/<id>/live?mode=reactive`; a "Reactive market" badge stays on the HUD.
+- **Determinism:** randomness is `mulberry32(seedOf(scenario|seed|symbol|minute))`; the per-tick path uses only IEEE-exact operations (+ − × ÷ √, floor/round, integer PRNG), never `log`/`exp`/`cos`, whose last bit may differ between the browser's and the server's JavaScript engines.
+- **Every price reader uses the crowd in reactive mode:** the engine through `priceOf(state, …)` (fills, equity, stops, reserved cash, LULD halts); the chart and watchlist through the context (`ltp`, `getBars`); Monitor and Research through `datasetFor(scenario, state)`, which swaps the stock timelines for the session's simulated bars as of the decision (bars stop at the current 5-minute bucket, so no lookahead by construction). Indices (NIFTY, S&P 500, VIX) and news stay the scenario's: six stocks don't move the index. Research and Coach are told the prices are simulated.
+- **Baselines in reactive mode** trade against the same crowd (same seed), with the player's orders replaced by the baseline's, so each baseline pays its own impact. The scorecard records `marketMode: 'reactive'`.
+- **`ENGINE_VERSION` stays `v2.4`:** existing logs replay identically (all earlier tests pass unchanged); a reactive session is identified by its journaled `SET_MARKET_MODE`.
+
+**Evidence:**
+- `lib/market/reactive.test.ts`: 48 random reactive sessions over the 4 scenarios rebuilt exactly from their journals after a JSON round trip; ADR-013 invariants over 20 random sessions with oversized orders; a ~₹88k market sell on TAX-19 moves HDFC Bank's price > 0.3% against the same seed without the player, fills below the prior price, changes the crowd's path afterwards and is pulled back within the hour, while the same orders in replay mode move nothing; Monitor and Research views equal the engine's price at every minute up to the decision.
+- `npm run eval:market` → `docs/evidence/market-realism-2026-12-04.md`/`.json` (seeds 100–119, held out from the tuning seeds 0–5; the scenarios are the tuning scenarios). Pooled medians, reactive crowd: 1-minute excess kurtosis 1.06 (no-agent 0.0, replay reconstruction 0.1); mean ACF(|r|) lags 1–10 = 0.13 (0.00 / 0.01); ACF(r) lag 1 = −0.08; close error 0.16%; range coverage 1.00, range ratio 1.05. Failures, reported as such: TAX-19 kurtosis 0.97 (< 1); TAX-19 and GME-21 lag-1 ACF −0.10 (limit 0.1); 5-minute ACF(r) lag 1 is −0.17 pooled (−0.39 on COV-20): the anchors pull back too predictably; 1-minute volatility is 1.6× the target's (3.6× on COV-20). Kurtosis ≈ 1 is far thinner-tailed than real 1-minute returns.
+- Player impact (median of 20 seeds): selling ~65–88% of starting cash in one stock gaps the price 0.45% (INDIGO) to 2.6% (GME) below the no-player run; the gap is mostly gone within 10 minutes.
+- Cost: ≈ 0.12 ms per tick for 6 stocks in Node (replay mode ≈ 0.006 ms). State is bounded: one bar per 5-minute bucket per stock.
+
+**Consequences:**
+- The thesis can claim an agent-based market that reacts to the player, with stylized facts measured against a no-agent baseline, and must report the failures above. Parameters are hand-tuned design choices, not estimated.
+- **What players see in reactive mode is simulated intraday**, anchored to the real day's path; daily numbers end close to real but not exactly (median close error 0.16%). Research's minute-level claims describe the simulation.
+- `decision_events.state_before` grows by the market state (≈ 6 × 78 bars) for reactive sessions.
+- Not built: resting agent limit orders; partial fills; impact at the closing square-off; the player moving the indices; per-session random seeds in the UI (supported by the action, unused).

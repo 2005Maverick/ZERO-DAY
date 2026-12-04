@@ -12,17 +12,23 @@ import { LiveTutorial } from '@/components/live/live-tutorial'
 import { LiveCoachPrompts } from '@/components/live/live-coach-prompts'
 import { TraceBridge } from '@/lib/behavior/trace-bridge'
 import { LiveAgents } from '@/components/live/live-agents'
+import { MarketModeChooser } from '@/components/live/market-mode'
 import {
   NewsDropOverlay, CircuitBreakerOverlay, EndOfDayModal,
   OrderTypeCoach, SizingCoach,
 } from '@/components/live/overlays'
 
-export default function LiveRoomPage({ params }: { params: Promise<{ id: string }> }) {
+export default function LiveRoomPage({ params, searchParams }: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
   const { id } = use(params)
+  // ADR-015: /sim/<id>/live?mode=reactive starts a new session in the reactive market.
+  const mode = use(searchParams).mode === 'reactive' ? 'reactive' : 'replay'
   // M4: the route picks the scenario. Unknown ids 404 instead of silently playing COV-20.
   if (!SCENARIOS[id]) notFound()
   return (
-    <LiveSessionProvider scenarioId={id}>
+    <LiveSessionProvider scenarioId={id} initialMarketMode={mode}>
       <TraceBridge />
       <LiveAgents />
       <LiveRoomShell />
@@ -114,6 +120,9 @@ function LiveRoomShell() {
           dispatch({ type: 'RESUME' })
         }}
       />
+
+      {/* Market mode (ADR-015): chosen during the walkthrough, before the clock starts */}
+      {tutorialOpen && <MarketModeChooser/>}
 
       {/* In-session coaching — fires at minutes 0, 5, 12 after bell rings */}
       {!tutorialOpen && <LiveCoachPrompts/>}
