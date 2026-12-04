@@ -15,7 +15,7 @@ export default function WelcomePage() {
   const firstName = (user?.firstName || 'TRADER').toUpperCase()
   const tier = user?.stats?.knowledgeLevel || 'Intermediate'
   // The Ledger is the unified destination. Beginners open at Case 001 (first lecture),
-  // Intermediates open at Case 035 (LEH-08 — first simulation).
+  // Intermediates open at Case 035 (COV-20, the first playable simulation).
   const destination = tier === 'Beginner' ? '/ledger?case=1' : '/ledger?case=35'
 
   const handleComplete = (): void => {
