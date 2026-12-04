@@ -26,8 +26,8 @@ import { COACH_MODEL } from '../coach/coach'
 // Fallback ladder: a failed opening becomes a standard case built from the facts;
 // a failed rebuttal is skipped (noted); a failed judge becomes a template verdict.
 // path = 'full' | 'degraded' (something fell back) | 'template' (no agent succeeded).
-// Model split (ADR-008): openings on qwen (tool calling), rebuttals and judge on gpt-oss
-// (strict JSON), so the two draw on separate per-model token limits.
+// Model split (ADR-008): Bull opens on qwen, Bear on gpt-oss-120b, rebuttals and judge on
+// gpt-oss-20b (strict JSON), so each draws on its own per-model token limit.
 // Written by Claude (2026-12-04).
 // ============================================================================
 
@@ -43,19 +43,21 @@ export const Opening = z.object({
 })
 export type Opening = z.infer<typeof Opening>
 
+// Length caps are loose on purpose: live 2026-12-04, gpt-oss strict decoding failed (json_validate_failed)
+// on every rebuttal with tighter caps; the prompt asks for 2-3 sentences.
 export const Rebuttal = z.object({
-  rebuttal: z.string().min(20).max(500).describe('2-3 sentences answering the other side\'s strongest point, using only the evidence given'),
-  concession: z.string().max(200).describe('One thing the other side got right, or an empty string'),
+  rebuttal: z.string().min(20).max(900).describe('2-3 sentences answering the other side\'s strongest point, using only the evidence given'),
+  concession: z.string().max(400).describe('One thing the other side got right, or an empty string'),
 })
 export type Rebuttal = z.infer<typeof Rebuttal>
 
 export const Verdict = z.object({
   verdict: z.enum(['bull_stronger', 'bear_stronger', 'balanced']).describe('Which case the evidence supported better. Not a prediction.'),
-  summary: z.string().min(20).max(600).describe('3-4 sentences weighing both cases'),
-  strongestBull: z.string().min(5).max(250),
-  strongestBear: z.string().min(5).max(250),
-  watch: z.string().min(5).max(250).describe('What, in data available now, would tip the balance'),
-  question: z.string().min(5).max(160).describe('One reflective question for the player'),
+  summary: z.string().min(20).max(1000).describe('3-4 sentences weighing both cases'),
+  strongestBull: z.string().min(5).max(400),
+  strongestBear: z.string().min(5).max(400),
+  watch: z.string().min(5).max(400).describe('What, in data available now, would tip the balance'),
+  question: z.string().min(5).max(300).describe('One reflective question for the player'),
 })
 export type Verdict = z.infer<typeof Verdict>
 
@@ -126,7 +128,14 @@ export function evidencePool(setup: DebateSetup, runs: readonly AgentRun<unknown
 
 interface OpeningInput { setup: DebateSetup; side: Side }
 
-export function openingSpec(side: Side, symbols: readonly string[], model = RESEARCH_MODEL): AgentSpec<OpeningInput, Opening> {
+/**
+ * Opening models: Bull on qwen (the Research model), Bear on gpt-oss-120b. Live 2026-12-04: both on
+ * qwen hit its 7,000 input-tokens/minute limit on the second opening (ITPM 429), so each side
+ * draws on its own per-model limit (ADR-008's reasoning).
+ */
+export const OPENING_MODELS: Record<Side, string> = { bull: RESEARCH_MODEL, bear: 'openai/gpt-oss-120b' }
+
+export function openingSpec(side: Side, symbols: readonly string[], model = OPENING_MODELS[side]): AgentSpec<OpeningInput, Opening> {
   return {
     name: side,
     kind: 'react',
@@ -143,7 +152,7 @@ export function openingSpec(side: Side, symbols: readonly string[], model = RESE
     buildUserMessage: ({ setup }) => describeSetup(setup),
     tools: researchTools(symbols),
     output: Opening,
-    limits: { maxSteps: 3, maxTokens: 500, timeoutMs: 9_000, toolTimeoutMs: 1_000, maxRunTokens: 4_000 },
+    limits: { maxSteps: 4, maxTokens: 600, timeoutMs: 10_000, toolTimeoutMs: 1_000, maxRunTokens: 5_000 },   // live 2026-12-04: 3 steps left gpt-oss no room before the forced submit
     check: (out, steps, input) => {
       const bad = ungroundedNumbers([out.argument, ...out.evidence.map(e => e.fact)].join(' '), groundingSources(steps, describeSetup(input.setup)))
       return bad.length ? `These numbers appear in no tool result: ${bad.join(', ')}. Use only numbers from the tools or the starting facts, then submit again.` : null
@@ -166,7 +175,7 @@ export function rebuttalSpec(side: Side, model = COACH_MODEL): AgentSpec<Rebutta
     buildUserMessage: i => `${describeSetup(i.setup)}\n\nDebate so far:\n${i.transcript}\n\nWrite your round ${i.round} rebuttal.`,
     tools: [],
     output: Rebuttal,
-    limits: { maxSteps: 2, maxTokens: 700, timeoutMs: 5_000, toolTimeoutMs: 0 },
+    limits: { maxSteps: 2, maxTokens: 1_200, timeoutMs: 6_000, toolTimeoutMs: 0 },   // hidden reasoning counts against maxTokens
     check: (out, _s, i) => {
       const bad = ungroundedNumbers(`${out.rebuttal} ${out.concession}`, i.pool)
       return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. Use only numbers already given.` : null
@@ -191,7 +200,7 @@ export function judgeSpec(model = COACH_MODEL): AgentSpec<JudgeInput, Verdict> {
     buildUserMessage: i => `${describeSetup(i.setup)}\n\nThe debate:\n${i.transcript}`,
     tools: [],
     output: Verdict,
-    limits: { maxSteps: 2, maxTokens: 900, timeoutMs: 6_000, toolTimeoutMs: 0 },
+    limits: { maxSteps: 2, maxTokens: 1_600, timeoutMs: 8_000, toolTimeoutMs: 0 },
     check: (out, _s, i) => {
       const bad = ungroundedNumbers([out.summary, out.strongestBull, out.strongestBear, out.watch, out.question].join(' '), i.pool)
       return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. Use only numbers already given.` : null
