@@ -3,17 +3,20 @@ import type { OrusWhisper } from '@/types/live'
 import { COV20_WHISPERS } from '@/lib/data/scenarios/cov-20/live-events'
 import { COV20_DATASET } from './cov20-dataset'
 import { NSE, type MarketSpec } from './markets'
-import { buildScenario, type DailyFile, type ScenarioManifest } from '@/lib/data/scenarios/manifest'
+import { buildScenario, type DailyFile, type ScenarioCategory, type ScenarioManifest } from '@/lib/data/scenarios/manifest'
+import cov20Vol from '@/lib/data/scenarios/cov-20/volatility.json'
 import { TAX19_MANIFEST } from '@/lib/data/scenarios/tax-19/manifest'
 import { ELEC24_MANIFEST } from '@/lib/data/scenarios/elec-24/manifest'
 import { GME21_MANIFEST } from '@/lib/data/scenarios/gme-21/manifest'
 import tax19Daily from '@/lib/data/scenarios/tax-19/daily.json'
 import elec24Daily from '@/lib/data/scenarios/elec-24/daily.json'
 import gme21Daily from '@/lib/data/scenarios/gme-21/daily.json'
-import cov20Vol from '@/lib/data/scenarios/cov-20/volatility.json'
 import tax19Vol from '@/lib/data/scenarios/tax-19/volatility.json'
 import elec24Vol from '@/lib/data/scenarios/elec-24/volatility.json'
 import gme21Vol from '@/lib/data/scenarios/gme-21/volatility.json'
+// factory:imports (the scenario factory, lib/factory/writer.ts, adds imports above this line)
+
+export type { ScenarioCategory } from '@/lib/data/scenarios/manifest'
 
 interface VolatilityFile { stocks: Record<string, { dailyVol: number }> }
 /** Attaches each stock's pre-scenario daily volatility (scripts/fetch-baseline-vol.mjs, ADR-014). */
@@ -50,6 +53,10 @@ export interface ScenarioInfo {
   hasPrepRoom: boolean
   /** scripted ORUS whispers (COV-20 only so far) */
   whispers: OrusWhisper[]
+  /** library category, one per scenario, for search/filters (ADR-016) */
+  category: ScenarioCategory
+  /** lower-case search tags */
+  tags: string[]
 }
 
 function fromManifest(m: ScenarioManifest, daily: DailyFile): ScenarioInfo {
@@ -58,9 +65,23 @@ function fromManifest(m: ScenarioManifest, daily: DailyFile): ScenarioInfo {
     dataset: built.dataset, label: m.label, market: m.market, title: m.title, subtitle: m.subtitle,
     dateLabel: m.dateLabel, difficulty: m.difficulty, objective: m.objective, briefing: m.briefing,
     dataNote: built.dataNote, names: Object.fromEntries(m.stocks.map(s => [s.symbol, s.name])), hasPrepRoom: false,
-    whispers: m.whispers ?? [],
+    whispers: m.whispers ?? [], category: m.category, tags: m.tags,
   }
 }
+
+/** A scenario built from a manifest + real daily bars (+ baseline volatility). */
+export interface ManifestScenario { manifest: ScenarioManifest; daily: DailyFile; vol: VolatilityFile }
+
+/**
+ * Every manifest-built scenario. The per-scenario QA (scenarios.test.ts) runs on each
+ * entry, so a scenario registered here is tested automatically.
+ */
+export const MANIFEST_SCENARIOS: ManifestScenario[] = [
+  { manifest: TAX19_MANIFEST, daily: tax19Daily as DailyFile, vol: tax19Vol },
+  { manifest: ELEC24_MANIFEST, daily: elec24Daily as DailyFile, vol: elec24Vol },
+  { manifest: GME21_MANIFEST, daily: gme21Daily as DailyFile, vol: gme21Vol },
+  // factory:entries (the scenario factory adds entries above this line)
+]
 
 const BASE_SCENARIOS: Record<string, ScenarioInfo> = {
   'COV-20': {
@@ -77,13 +98,16 @@ const BASE_SCENARIOS: Record<string, ScenarioInfo> = {
     names: { INDIGO: 'InterGlobe Aviation', SUNPHARMA: 'Sun Pharma', RELIANCE: 'Reliance Industries', HDFCBANK: 'HDFC Bank', TITAN: 'Titan Company', TCS: 'Tata Consultancy Services' },
     hasPrepRoom: true,
     whispers: COV20_WHISPERS,
+    category: 'Crash',
+    tags: ['covid-19', 'pandemic', 'oil price war', 'india', 'nse'],
   },
-  'TAX-19': fromManifest(TAX19_MANIFEST, tax19Daily as DailyFile),
-  'ELEC-24': fromManifest(ELEC24_MANIFEST, elec24Daily as DailyFile),
-  'GME-21': fromManifest(GME21_MANIFEST, gme21Daily as DailyFile),
+  ...Object.fromEntries(MANIFEST_SCENARIOS.map(x => [x.manifest.id, fromManifest(x.manifest, x.daily)])),
 }
 
-const VOL: Record<string, VolatilityFile> = { 'COV-20': cov20Vol, 'TAX-19': tax19Vol, 'ELEC-24': elec24Vol, 'GME-21': gme21Vol }
+const VOL: Record<string, VolatilityFile> = {
+  'COV-20': cov20Vol,
+  ...Object.fromEntries(MANIFEST_SCENARIOS.map(x => [x.manifest.id, x.vol])),
+}
 
 export const SCENARIOS: Record<string, ScenarioInfo> = Object.fromEntries(
   Object.entries(BASE_SCENARIOS).map(([id, info]) => [id, VOL[id] ? withBaselineVol(info, VOL[id]) : info]),

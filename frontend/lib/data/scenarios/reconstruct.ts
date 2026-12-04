@@ -31,6 +31,8 @@ export interface BuildOptions {
   market?: number[]
   /** correlation with the market's moves, −1..1 (negative: moves against it, like VIX) */
   rho?: number
+  /** price decimals of the path (default 2; 4 for London prices converted from pence, ADR-016) */
+  decimals?: number
 }
 
 // ─── PRNG (seeded, deterministic) ───────────────────────────
@@ -58,7 +60,7 @@ function gaussian(rand: () => number): number {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand())
 }
 
-const r2 = (n: number) => Math.round(n * 100) / 100
+const roundTo = (n: number, decimals: number) => { const f = 10 ** decimals; return Math.round(n * f) / f }
 
 // ─── The path ───────────────────────────────────────────────
 
@@ -132,7 +134,8 @@ export function minutePath(d: DailyBar, opts: BuildOptions): number[] {
     }
   }
   for (const [t, v] of anchors) path[t] = v
-  return path.map(r2)
+  const decimals = opts.decimals ?? 2
+  return path.map(x => roundTo(x, decimals))
 }
 
 /** Volume per minute: the real daily volume spread in the usual U-shape (busy open and close). */

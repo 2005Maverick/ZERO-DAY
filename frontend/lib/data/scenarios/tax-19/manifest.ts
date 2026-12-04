@@ -19,6 +19,8 @@ export const TAX19_MANIFEST: ScenarioManifest = {
   label: 'Corporate-tax-cut rally: 20 September 2019, NSE (India)',
   market: NSE,
   difficulty: 3,
+  category: 'Rally',
+  tags: ['india', 'policy', 'tax cut', 'government announcement', 'nse'],
   objective: 'A sudden, policy-driven rally. Do you chase it, fade it, or wait for a plan?',
   briefing: 'Indian markets have been weak for months: growth has slowed to a six-year low and foreign investors are selling. The GST Council meets in Goa today. Nothing else is scheduled.',
   stocks: [
