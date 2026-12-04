@@ -18,5 +18,8 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/*.live.test.ts'],
     // PGlite (in-memory Postgres) can take >10 s to start when the whole suite runs in parallel.
     hookTimeout: 60_000,
+    // Each PGlite database test allocates a large buffer; unbounded parallelism ran a
+    // 16 GB laptop out of memory ("Array buffer allocation failed"). CI can raise it.
+    maxWorkers: Number(process.env.VITEST_MAX_WORKERS ?? 4),
   },
 })
