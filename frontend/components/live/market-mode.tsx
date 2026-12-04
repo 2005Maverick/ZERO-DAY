@@ -35,7 +35,7 @@ export function MarketModeChooser() {
   }
   return (
     <div role="radiogroup" aria-label="Market mode" data-testid="market-mode-chooser" style={{
-      position: 'fixed', left: 16, bottom: 16, zIndex: 320, width: 300, padding: 12, borderRadius: 8,
+      position: 'fixed', left: 16, bottom: 16, zIndex: 320, width: 290, maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', padding: 12, borderRadius: 8,
       background: 'rgba(10,10,10,0.95)', border: '1px solid rgba(245,158,11,0.4)',
       fontFamily: 'var(--font-inter), sans-serif', display: 'flex', flexDirection: 'column', gap: 8,
     }}>
