@@ -1,7 +1,7 @@
 import 'server-only'
 import { z } from 'zod'
 import { zodToStrictSchema } from './groq-tools'
-import { ModelCallError, type ChatMessage, type ModelCaller, type ModelResponse } from './model'
+import { ModelCallError, type ChatMessage, type ModelCaller, type ModelRequest, type ModelResponse } from './model'
 import { TIMED_OUT, describeError, startDeadline, sumUsage } from './run-support'
 import type { AgentRun, AgentSpec, AgentStep, RunStatus } from './types'
 
@@ -44,7 +44,8 @@ export async function runSingleShot<In, Out>(
     if (!spec.model) return finish('error', null, 'AgentSpec.model is required for a single-shot agent')
     // Throws on a schema strict mode can't express: a definition bug, reported before any call.
     const schema = zodToStrictSchema(spec.output)
-    const responseFormat = { type: 'json_schema' as const, json_schema: { name: `${spec.name}_output`, strict: true, schema } }
+    const strictFormat = { type: 'json_schema' as const, json_schema: { name: `${spec.name}_output`, strict: true, schema } }
+    let responseFormat: ModelRequest['responseFormat'] = strictFormat
     const messages: ChatMessage[] = [
       { role: 'system', content: spec.systemPrompt ?? '' },
       { role: 'user', content: spec.buildUserMessage?.(input) ?? '' },
@@ -64,7 +65,13 @@ export async function runSingleShot<In, Out>(
         if (err instanceof ModelCallError && err.kind === 'aborted') return finish('timeout', null, err.message)
         // Strict mode failed to produce valid JSON (no output to show the model): use the attempt and try again.
         if (err instanceof ModelCallError && err.kind === 'json_validate_failed') {
-          problems.push(`attempt ${attempt}: the provider could not produce schema-valid JSON (${err.message.slice(0, 160)})`)
+          problems.push(`attempt ${attempt}: the provider could not produce schema-valid JSON (${err.message.slice(0, 300)})`)
+          if (spec.jsonObjectFallback && responseFormat === strictFormat) {
+            // Plain JSON mode: the model is told the schema; Zod and the check still decide.
+            responseFormat = { ...strictFormat, type: 'json_object' }
+            messages.push({ role: 'user', content: `Reply with only one JSON object that matches this JSON Schema:
+${JSON.stringify(schema)}` })
+          }
           continue
         }
         return finish('error', null, describeError(err))

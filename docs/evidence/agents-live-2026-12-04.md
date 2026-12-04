@@ -25,3 +25,16 @@ Test: `frontend/lib/agents/adr017.live.test.ts`.
 **Not achieved: a `full` debate on the free tier.** Run 4 shows every stage except the Bear opening working live. The Bear opening is the open problem (model choice / token budget).
 
 Note on "80, 660.12": the account cash 80,660.12 written with a thousands separator is split by the grounding matcher into two numbers. A false positive of the existing matcher (`research/grounding.ts`), which also applies to Research and Coach; not fixed here.
+
+## Debate fix, 2026-12-05 (branch `feat/complete-system`)
+
+Reported from the real app: COV-20, INDIGO position at minute 62, "Challenge my position" → path `template` (bull and bear openings 400 `tool_use_failed`, both rebuttals and the judge `invalid_output`). Reproduced in-process with the same position before the fix (`template`/`degraded` with every opening failing). Root causes and fixes are in the commit and in the `debate.ts` header. Raw traces: `debate-fix-live-2026-12-05.json` (org id redacted).
+
+| Run (after the fix) | Path | Time | Tokens (prompt + completion) | Notes |
+|---|---|---|---|---|
+| in-process 1 | degraded | 7.5 s | ~10.6k | bull writer: gpt-oss sent 6 evidence items against max 4, then computed a number; standard case used. Fixed (max 8, one more repair). Every other step ok |
+| in-process 2 | **full** | 5.5 s | ~8.9k | all 7 calls ok |
+| real route (`/api/debate`, demo mode, dev server) 1 | degraded | 6.0 s | 6.0k + 1.5k | bull tool turn: qwen malformed call (400 "Failed to call a function"); the bull still argued by AI from the starting facts. Fixed (one retry) |
+| real route 2 | **full** | 7.2 s | 7.3k + 1.5k | verdict `bear_stronger` |
+
+**Still weak (not fixed): meaning.** Grounding checks where a number came from, not what it is used for. Seen live: a Bull calling "0.9% below its 60-minute SMA" a bullish sign, and in route run 2 the two rebuttals opened with the same sentence. n = 4 runs; a human-rated sample would be needed to say more about quality.

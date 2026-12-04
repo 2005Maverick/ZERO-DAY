@@ -127,3 +127,29 @@ describe('runSingleShot', () => {
     expect(run).toMatchObject({ status: 'error', error: 'http: Groq 500' })
   })
 })
+
+describe('runSingleShot: jsonObjectFallback (ADR-017)', () => {
+  const Out = z.object({ answer: z.string().min(1) })
+  const spec = (fallback: boolean): AgentSpec<string, z.infer<typeof Out>> => ({
+    name: 'judge', kind: 'single_shot', model: 'm', systemPrompt: 's', buildUserMessage: i => i, tools: [], output: Out,
+    limits: { maxSteps: 2, maxTokens: 100, timeoutMs: 1000, toolTimeoutMs: 0 }, jsonObjectFallback: fallback,
+  })
+  const fail = { error: new ModelCallError('json_validate_failed', 'Groq 400: json_validate_failed', 400) }
+
+  it('on: after a strict-decoding failure the next attempt uses plain JSON mode with the schema in the prompt; Zod still validates', async () => {
+    const model = scriptedModel([fail, { text: '{"answer":"yes"}' }])
+    const run = await runSingleShot(spec(true), 'q', { model })
+    expect(run.status).toBe('ok')
+    expect(model.requests.map(r => r.responseFormat?.type)).toEqual(['json_schema', 'json_object'])
+    expect(model.requests[1].messages.at(-1)?.content).toContain('"required":["answer"]')
+  })
+  it('off (the default, e.g. Coach): strict mode on every attempt, as before', async () => {
+    const model = scriptedModel([fail, { text: '{"answer":"yes"}' }])
+    await runSingleShot(spec(false), 'q', { model })
+    expect(model.requests.map(r => r.responseFormat?.type)).toEqual(['json_schema', 'json_schema'])
+  })
+  it('plain JSON mode output that fails Zod is still rejected', async () => {
+    const run = await runSingleShot(spec(true), 'q', { model: scriptedModel([fail, { text: '{"answer":""}' }]) })
+    expect(run.status).toBe('invalid_output')
+  })
+})

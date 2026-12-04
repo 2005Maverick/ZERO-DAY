@@ -1,21 +1,31 @@
 import 'server-only'
 import { z } from 'zod'
 import type { MarketSpec } from '@/lib/engine/markets'
-import type { AgentRun, AgentSpec, AgentStep, ToolContext } from '../types'
-import type { ModelCaller } from '../model'
-import { runReactAgent } from '../react-loop'
+import type { AgentRun, AgentSpec, AgentStep, ToolContext, ToolStep } from '../types'
+import { ModelCallError, type ModelCaller } from '../model'
 import { runSingleShot } from '../single-shot'
+import { createRegistry, executeTool } from '../registry'
+import { toGroqTool, type GroqTool } from '../groq-tools'
+import { describeError } from '../run-support'
 import { groundingSources, ungroundedNumbers } from '../research/grounding'
-import { RESEARCH_TOOLS, clock, getPosition, getPriceWindow, researchTools } from '../research/tools'
+import { RESEARCH_TOOLS, clock, getPosition, getPriceWindow } from '../research/tools'
 import { RESEARCH_MODEL } from '../research/research'
 import { COACH_MODEL } from '../coach/coach'
 
 // ============================================================================
 // "Challenge my position" (ADR-017, "Way 3"): an adversarial debate about ONE open
 // position, at the decision minute.
-//   Round 1  Bull and Bear each run a ReAct loop with the Research agent's tools
-//            (lookback-only, market view capped at the decision minute: ADR-007),
-//            and submit an opening argument with evidence.
+//   Round 1  Bull and Bear each (a) pick 1-2 of the Research agent's tools in ONE
+//            tool-calling turn (lookback-only, market view capped at the decision
+//            minute: ADR-007), which our code runs, then (b) write the opening in one
+//            strict-JSON call from those results.
+//            Revised after the live runs of 2026-12-04 (fix commit): the first version
+//            ran a full ReAct loop ending in a forced submit_findings call, and failed
+//            end to end in the real app: Groq rejected (400 tool_use_failed) a symbol
+//            outside the enum and gpt-oss calling another tool on the forced-submit step;
+//            each extra loop turn re-sent the conversation into qwen's 7k input-tokens/min.
+//            Now no call is forced, the wire schema is loosened (Zod still validates),
+//            and a failed tool turn still leaves the starting facts to argue from.
 //   Round 2+ each side rebuts the other in one strict-JSON call, using only the
 //            evidence already gathered (cheaper: no tools, no re-sent tool loop).
 //   Judge    one strict-JSON call that weighs the arguments. It does not tell the
@@ -26,8 +36,9 @@ import { COACH_MODEL } from '../coach/coach'
 // Fallback ladder: a failed opening becomes a standard case built from the facts;
 // a failed rebuttal is skipped (noted); a failed judge becomes a template verdict.
 // path = 'full' | 'degraded' (something fell back) | 'template' (no agent succeeded).
-// Model split (ADR-008): Bull opens on qwen, Bear on gpt-oss-120b, rebuttals and judge on
-// gpt-oss-20b (strict JSON), so each draws on its own per-model token limit.
+// Model split (ADR-008): tool turns on qwen, writing and rebuttals on gpt-oss-20b, the judge
+// on gpt-oss-120b, so each draws on its own per-model token limit. Strict-JSON calls fall
+// back to plain JSON mode + Zod after a provider decoding failure (single-shot.ts).
 // Written by Claude (2026-12-04).
 // ============================================================================
 
@@ -38,8 +49,8 @@ export const Opening = z.object({
   argument: z.string().min(20).max(600).describe('Your case in 2-4 sentences. Every number must come from a tool result.'),
   evidence: z.array(z.object({
     fact: z.string().min(1).max(200).describe('One fact, numbers copied exactly from a tool result'),
-    tool: z.enum(TOOL_NAMES).describe('The tool the fact came from'),
-  })).min(1).max(4),
+    tool: z.enum([...TOOL_NAMES, 'starting_facts']).describe('The tool the fact came from, or starting_facts'),
+  })).min(1).max(8).describe('2-4 facts'),   // live 2026-12-04: gpt-oss sent 6 against max 4 and failed decoding; the UI shows the first 4
 })
 export type Opening = z.infer<typeof Opening>
 
@@ -126,37 +137,125 @@ export function evidencePool(setup: DebateSetup, runs: readonly AgentRun<unknown
 
 // ─── Agent specs ────────────────────────────────────────────
 
-interface OpeningInput { setup: DebateSetup; side: Side }
+export const EVIDENCE_MODEL = RESEARCH_MODEL
+export const WRITER_MODEL = COACH_MODEL
+export const JUDGE_MODEL = 'openai/gpt-oss-120b'
+
+const NO_NEW_NUMBERS = 'Copy numbers exactly as given. Do not calculate new numbers (no differences, sums or percentages of your own): they are rejected.'
+
+/** Drops value constraints from a JSON Schema sent to the provider. Zod still validates every argument. */
+export function loosenSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(loosenSchema)
+  if (!node || typeof node !== 'object') return node
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(node)) {
+    if (['enum', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'minLength', 'maxLength', 'additionalProperties', 'pattern'].includes(k)) continue
+    out[k] = loosenSchema(v)
+  }
+  return out
+}
 
 /**
- * Opening models: Bull on qwen (the Research model), Bear on gpt-oss-120b. Live 2026-12-04: both on
- * qwen hit its 7,000 input-tokens/minute limit on the second opening (ITPM 429), so each side
- * draws on its own per-model limit (ADR-008's reasoning).
+ * The Research tools as the debate sends them. Live 2026-12-04: with the symbol as an enum, Groq
+ * rejected a whole call (400 tool_use_failed, "/symbol: value must be one of …") before our code saw
+ * it, killing the run. Loosened, a bad argument reaches executeTool, whose Zod check and tool errors
+ * are recorded instead.
  */
-export const OPENING_MODELS: Record<Side, string> = { bull: RESEARCH_MODEL, bear: 'openai/gpt-oss-120b' }
+export function debateTools(): GroqTool[] {
+  return RESEARCH_TOOLS.map(t => {
+    const g = toGroqTool(t)
+    return { ...g, function: { ...g.function, parameters: loosenSchema(g.function.parameters) as Record<string, unknown> } }
+  })
+}
 
-export function openingSpec(side: Side, symbols: readonly string[], model = OPENING_MODELS[side]): AgentSpec<OpeningInput, Opening> {
+/**
+ * One tool-selection turn: the model picks 1-2 tools, our code runs them. Nothing is forced, so
+ * there is no "call this tool now" for a model to violate. Never throws. Output: null (the
+ * evidence is in the steps).
+ */
+export async function gatherEvidence(side: Side, setup: DebateSetup, deps: Pick<DebateDeps, 'model' | 'ctx'>, timeoutMs = 10_000): Promise<AgentRun<null>> {
+  const started = Date.now()
+  const steps: AgentStep[] = []
+  const signal = AbortSignal.timeout(timeoutMs)
+  const finish = (status: AgentRun<null>['status'], error?: string): AgentRun<null> => ({
+    runId: crypto.randomUUID(), agent: side, model: EVIDENCE_MODEL, status, output: null, ...(error ? { error } : {}), steps,
+    usage: { promptTokens: steps.reduce((n, s) => n + (s.type === 'model' ? s.promptTokens : 0), 0), completionTokens: steps.reduce((n, s) => n + (s.type === 'model' ? s.completionTokens : 0), 0), latencyMs: Date.now() - started },
+  })
+  try {
+    const symbols = Object.keys(deps.ctx.scenario.timeline)
+    const ask = () => deps.model({
+      model: EVIDENCE_MODEL,
+      messages: [
+        { role: 'system', content: [
+          'You are one side of a debate in a trading simulator that replays a historical market day for learners.',
+          SIDE_BRIEF[side],
+          'Call one or two tools now to find the evidence that best supports your side. The tools show the market only up to now.',
+          `Valid symbols: ${symbols.join(', ')}.`,
+        ].join('\n') },
+        { role: 'user', content: describeSetup(setup) },
+      ],
+      tools: debateTools(),
+      toolChoice: 'required',
+      maxTokens: 300,
+      signal,
+    })
+    let response
+    try {
+      response = await ask()
+    } catch (err) {
+      // Live 2026-12-04: qwen sometimes emits a malformed call (400 tool_use_failed, "Failed to call a
+      // function"). One retry, like the ReAct loop's; a second failure falls back to the starting facts.
+      if (!(err instanceof ModelCallError && err.kind === 'tool_use_failed')) throw err
+      steps.push({ type: 'tool', callId: 'retry', name: 'tool_turn', args: null, error: describeError(err).slice(0, 300), errorKind: 'bad_json', latencyMs: 0 })
+      response = await ask()
+    }
+    steps.push(response.step)
+    const calls = response.step.toolCalls.slice(0, 2)
+    if (calls.length === 0) return finish('error', 'the model called no tool')
+    const registry = createRegistry(RESEARCH_TOOLS)
+    for (const call of calls) steps.push(await executeTool(registry, call, { ...deps.ctx, signal }, 1_000))
+    const ok = steps.some(s => s.type === 'tool' && !s.errorKind)
+    return ok ? finish('ok') : finish('error', 'every tool call failed')
+  } catch (err) {
+    if (err instanceof ModelCallError && err.kind === 'aborted') return finish('timeout', err.message)
+    return finish('error', describeError(err))
+  }
+}
+
+/** The tool results a side gathered, as text for its writer. */
+export function describeEvidence(run: AgentRun<null> | null): string {
+  const results = (run?.steps ?? []).filter((s): s is ToolStep => s.type === 'tool' && !s.errorKind)
+  return results.length
+    ? results.map(s => `${s.name}(${JSON.stringify(s.args)}): ${JSON.stringify(s.result)}`).join('\n')
+    : '(no tool results: argue from the starting facts)'
+}
+
+interface OpeningInput { setup: DebateSetup; side: Side; evidence: string }
+
+export function openingSpec(side: Side, model = WRITER_MODEL): AgentSpec<OpeningInput, Opening> {
   return {
     name: side,
-    kind: 'react',
+    kind: 'single_shot',
     model,
     systemPrompt: [
       'You are one side of a debate in a trading simulator that replays a historical market day for learners.',
       SIDE_BRIEF[side],
-      'Gather evidence with the tools (at most 2 calls), then call submit_findings with your argument.',
+      'Write your opening argument from the starting facts and the tool results you gathered.',
       'Rules:',
-      '- Every number you write must come from a tool result or the starting facts. Invented numbers are rejected.',
-      '- The tools only show the market up to now. Never claim to know what happens later.',
+      `- ${NO_NEW_NUMBERS}`,
+      '- Never claim to know what happens later.',
       '- Argue your side as strongly as the evidence allows; do not argue the other side.',
     ].join('\n'),
-    buildUserMessage: ({ setup }) => describeSetup(setup),
-    tools: researchTools(symbols),
+    buildUserMessage: i => `${describeSetup(i.setup)}\n\nTool results you gathered:\n${i.evidence}`,
+    tools: [],
     output: Opening,
-    limits: { maxSteps: 4, maxTokens: 600, timeoutMs: 10_000, toolTimeoutMs: 1_000, maxRunTokens: 5_000 },   // live 2026-12-04: 3 steps left gpt-oss no room before the forced submit
-    check: (out, steps, input) => {
-      const bad = ungroundedNumbers([out.argument, ...out.evidence.map(e => e.fact)].join(' '), groundingSources(steps, describeSetup(input.setup)))
-      return bad.length ? `These numbers appear in no tool result: ${bad.join(', ')}. Use only numbers from the tools or the starting facts, then submit again.` : null
+    limits: { maxSteps: 4, maxTokens: 1_200, timeoutMs: 10_000, toolTimeoutMs: 0 },   // 4: a decoding failure + two repairs
+    check: (out, _s, i) => {
+      const bad = ungroundedNumbers([out.argument, ...out.evidence.map(e => e.fact)].join(' '), `${describeSetup(i.setup)} ${i.evidence}`)
+      return bad.length ? `These numbers appear in no tool result or starting fact: ${bad.join(', ')}. ${NO_NEW_NUMBERS}` : null
     },
+    reasoningEffort: 'low',
+    jsonObjectFallback: true,
   }
 }
 
@@ -171,22 +270,24 @@ export function rebuttalSpec(side: Side, model = COACH_MODEL): AgentSpec<Rebutta
       'You are one side of a debate in a trading simulator that replays a historical market day for learners.',
       SIDE_BRIEF[side],
       'Answer the other side\'s strongest point. Use ONLY numbers that appear in the facts and the debate so far. Never predict what happens next.',
+      NO_NEW_NUMBERS,
     ].join('\n'),
     buildUserMessage: i => `${describeSetup(i.setup)}\n\nDebate so far:\n${i.transcript}\n\nWrite your round ${i.round} rebuttal.`,
     tools: [],
     output: Rebuttal,
-    limits: { maxSteps: 2, maxTokens: 1_200, timeoutMs: 6_000, toolTimeoutMs: 0 },   // hidden reasoning counts against maxTokens
+    limits: { maxSteps: 3, maxTokens: 1_200, timeoutMs: 9_000, toolTimeoutMs: 0 },   // hidden reasoning counts against maxTokens
     check: (out, _s, i) => {
       const bad = ungroundedNumbers(`${out.rebuttal} ${out.concession}`, i.pool)
-      return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. Use only numbers already given.` : null
+      return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. ${NO_NEW_NUMBERS}` : null
     },
     reasoningEffort: 'low',
+    jsonObjectFallback: true,
   }
 }
 
 interface JudgeInput { setup: DebateSetup; pool: string; transcript: string }
 
-export function judgeSpec(model = COACH_MODEL): AgentSpec<JudgeInput, Verdict> {
+export function judgeSpec(model = JUDGE_MODEL): AgentSpec<JudgeInput, Verdict> {
   return {
     name: 'judge',
     kind: 'single_shot',
@@ -195,17 +296,19 @@ export function judgeSpec(model = COACH_MODEL): AgentSpec<JudgeInput, Verdict> {
       'You judge a debate between a Bull and a Bear about a learner\'s open position in a trading simulator.',
       'Weigh which case the EVIDENCE supported better. Do not tell the player to buy or sell; that is their decision.',
       'Use ONLY numbers that appear in the facts and the debate. Never predict prices or what happens later.',
+      NO_NEW_NUMBERS,
       '"watch" names something in the data available now that would tip the balance. End with one reflective question.',
     ].join('\n'),
     buildUserMessage: i => `${describeSetup(i.setup)}\n\nThe debate:\n${i.transcript}`,
     tools: [],
     output: Verdict,
-    limits: { maxSteps: 2, maxTokens: 1_600, timeoutMs: 8_000, toolTimeoutMs: 0 },
+    limits: { maxSteps: 3, maxTokens: 1_600, timeoutMs: 10_000, toolTimeoutMs: 0 },
     check: (out, _s, i) => {
       const bad = ungroundedNumbers([out.summary, out.strongestBull, out.strongestBear, out.watch, out.question].join(' '), i.pool)
-      return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. Use only numbers already given.` : null
+      return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. ${NO_NEW_NUMBERS}` : null
     },
     reasoningEffort: 'low',
+    jsonObjectFallback: true,
   }
 }
 
@@ -238,9 +341,8 @@ export async function debateFacts(symbol: string, ctx: Omit<ToolContext, 'signal
 /** Never throws: every failure degrades to a standard turn or verdict, and is noted. */
 export async function runDebate(input: DebateInput, deps: DebateDeps): Promise<DebateRun> {
   const started = Date.now()
-  const deadline = started + (deps.deadlineMs ?? 50_000)
+  const deadline = started + (deps.deadlineMs ?? 55_000)
   const { setup } = input
-  const symbols = Object.keys(deps.ctx.scenario.timeline)
   const runs: AgentRun<unknown>[] = []
   const turns: DebateTurn[] = []
   const notes: string[] = []
@@ -248,23 +350,28 @@ export async function runDebate(input: DebateInput, deps: DebateDeps): Promise<D
   let fellBack = 0
   const timeLeft = () => deadline - Date.now()
 
-  // Round 1: openings (sequential: they share one model's per-minute limit).
+  // Round 1: openings = a tool turn (qwen) + a writing call (gpt-oss-20b) per side.
   for (const side of ['bull', 'bear'] as const) {
-    let run: AgentRun<Opening> | null = null
-    if (timeLeft() > 2_000) {
-      try {
-        run = await runReactAgent(openingSpec(side, symbols), { setup, side }, { model: deps.model, ctx: deps.ctx })
-        runs.push(run as AgentRun<unknown>)
-      } catch (err) {
-        notes.push(`${side} opening threw: ${err instanceof Error ? err.message : String(err)}`)
-      }
-    } else notes.push(`${side} opening skipped: time budget spent`)
-    if (run?.status === 'ok' && run.output) {
+    if (timeLeft() < 3_000) {
+      notes.push(`${side} opening skipped: time budget spent`)
+      fellBack++
+      turns.push({ round: 1, side, kind: 'opening', text: STANDARD[side], source: 'standard' })
+      continue
+    }
+    const evidence = await gatherEvidence(side, setup, deps, Math.min(10_000, timeLeft() - 2_000))
+    runs.push(evidence as AgentRun<unknown>)
+    if (evidence.status !== 'ok') {
+      fellBack++
+      notes.push(`${side} tool turn failed (${evidence.status}${evidence.error ? `: ${evidence.error.slice(0, 200)}` : ''}); arguing from the starting facts`)
+    }
+    const run = await runSingleShot(openingSpec(side), { setup, side, evidence: describeEvidence(evidence) }, { model: deps.model })
+    runs.push(run as AgentRun<unknown>)
+    if (run.status === 'ok' && run.output) {
       agentOk++
-      turns.push({ round: 1, side, kind: 'opening', text: run.output.argument, evidence: run.output.evidence, source: 'agent' })
+      turns.push({ round: 1, side, kind: 'opening', text: run.output.argument, evidence: run.output.evidence.slice(0, 4), source: 'agent' })
     } else {
       fellBack++
-      if (run) notes.push(`${side} opening failed (${run.status}${run.error ? `: ${run.error.slice(0, 160)}` : ''}); standard case used`)
+      notes.push(`${side} opening failed (${run.status}${run.error ? `: ${run.error.slice(0, 200)}` : ''}); standard case used`)
       turns.push({ round: 1, side, kind: 'opening', text: STANDARD[side], source: 'standard' })
     }
   }
@@ -281,7 +388,7 @@ export async function runDebate(input: DebateInput, deps: DebateDeps): Promise<D
         turns.push({ round, side, kind: 'rebuttal', text: concession ? `${rebuttal} (Concedes: ${concession})` : rebuttal, source: 'agent' })
       } else {
         fellBack++
-        notes.push(`round ${round} ${side} rebuttal failed (${run.status}); skipped`)
+        notes.push(`round ${round} ${side} rebuttal failed (${run.status}${run.error ? `: ${run.error.slice(0, 200)}` : ''}); skipped`)
       }
     }
   }
@@ -293,7 +400,7 @@ export async function runDebate(input: DebateInput, deps: DebateDeps): Promise<D
     const run = await runSingleShot(judgeSpec(), { setup, pool: evidencePool(setup, runs, turns), transcript: transcriptText(turns) }, { model: deps.model })
     runs.push(run as AgentRun<unknown>)
     if (run.status === 'ok' && run.output) { verdict = run.output; verdictSource = 'agent'; agentOk++ }
-    else { fellBack++; notes.push(`judge failed (${run.status}); template verdict used`) }
+    else { fellBack++; notes.push(`judge failed (${run.status}${run.error ? `: ${run.error.slice(0, 200)}` : ''}); template verdict used`) }
   } else { fellBack++; notes.push('judge skipped: time budget spent') }
 
   return {

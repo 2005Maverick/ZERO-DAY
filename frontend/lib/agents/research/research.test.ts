@@ -99,3 +99,14 @@ describe('Research agent', () => {
     expect(spec.model).toBe('qwen/qwen3.8-27b')
   })
 })
+
+describe('ungroundedNumbers: thousands separators (ADR-017 fix)', () => {
+  it('reads "80,660.12" and "1,00,000" as one number each', () => {
+    expect(ungroundedNumbers('cash is 80,660.12', '{"cash":80660.12}')).toEqual([])
+    expect(ungroundedNumbers('you started with ₹1,00,000', '{"startingCash":100000}')).toEqual([])
+    expect(ungroundedNumbers('cash is 80,660.12', '{"cash":80}')).toEqual(['80,660.12'])
+  })
+  it('JSON arrays in sources still count item by item', () => {
+    expect(ungroundedNumbers('the 20 and the 300', '[10,20,300]')).toEqual([])
+  })
+})

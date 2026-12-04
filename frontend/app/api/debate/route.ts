@@ -23,7 +23,7 @@ function runner(): RunDebateFn {
   const model: ModelCaller = keys.length
     ? withRetry(createGroqCaller({ keys }))
     : async () => { throw new ModelCallError('http', 'No GROQ_API_KEY_* is configured on the server', 500) }
-  return (input, ctx) => runDebate(input, { model, ctx, deadlineMs: 50_000 })
+  return (input, ctx) => runDebate(input, { model, ctx, deadlineMs: 55_000 })
 }
 
 export async function POST(req: Request) {

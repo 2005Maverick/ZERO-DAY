@@ -53,11 +53,12 @@ describe.skipIf(!base || !hasKeys)('LIVE ADR-017 smoke (local demo server)', () 
   }, 60_000)
 
   it('debate: 2 rounds on an open position', async () => {
-    const m = findMoment('a held stock', (s, min) => min > 60 && min < 120 && px(s, min) > 0)
-    const holding = drive([m.minute, buy(m.symbol, qtyFor(m.symbol, m.minute, 20_000)), 10, { type: 'PAUSE' }])
+    // The reported real-app case (2026-12-04 fix): an INDIGO position, debate at minute 62.
+    const m = { symbol: 'INDIGO' }
+    const holding = drive([50, buy('INDIGO', qtyFor('INDIGO', 50, 20_000)), 12, { type: 'PAUSE' }])
     const r = await post('/api/debate', { demo: true, scenarioId: 'COV-20', journal: holding.entries, symbol: m.symbol, rounds: 2 })
     out.debate = { status: r.status, ms: r.ms, path: r.json.path, verdictSource: r.json.verdictSource, usage: r.json.usage, notes: r.json.notes, transcript: r.json.transcript, verdict: r.json.verdict }
-    writeFileSync('../docs/evidence/agents-live-2026-12-04.json', JSON.stringify(out, null, 2))
+    writeFileSync(env.ZDM_LIVE_OUT ?? '../docs/evidence/agents-live-2026-12-04.json', JSON.stringify(out, null, 2))
     expect(r.status).toBe(200)
   }, 90_000)
 })

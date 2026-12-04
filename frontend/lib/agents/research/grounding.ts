@@ -14,7 +14,12 @@ import { SUBMIT_TOOL_NAME, type AgentStep } from '../types'
 // Written by Claude at Bhavya's request (2026-10-02).
 // ============================================================================
 
-const NUMBER = /\d+(?:\.\d+)?/g
+// A number, with optional thousands separators: "80,660.12" (Western) and "1,00,000" (Indian) are ONE
+// number. Before 2026-12-04 the comma split them ("80" and "660.12"), a false rejection seen live (ADR-017).
+// Sources (mostly JSON, where "10,200" can be two array items) are read BOTH ways; the union only adds candidates.
+const NUMBER = /\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d+)?|\d+(?:\.\d+)?/g
+const PLAIN_NUMBER = /\d+(?:\.\d+)?/g
+const toNumber = (raw: string) => Number(raw.replace(/,/g, ''))
 
 /** Text the agent was allowed to take numbers from: tool results and arguments (never its own submission), plus the input. */
 export function groundingSources(steps: readonly AgentStep[], inputText: string): string {
@@ -29,11 +34,11 @@ export function groundingSources(steps: readonly AgentStep[], inputText: string)
 
 /** Numbers in `claims` that no source number rounds to. Returns them as written, deduplicated. */
 export function ungroundedNumbers(claims: string, sources: string): string[] {
-  const known = (sources.match(NUMBER) ?? []).map(Number)
+  const known = [...(sources.match(PLAIN_NUMBER) ?? []), ...(sources.match(NUMBER) ?? [])].map(toNumber)
   const out = new Set<string>()
   for (const raw of claims.match(NUMBER) ?? []) {
     const decimals = raw.includes('.') ? raw.split('.')[1].length : 0
-    const target = Number(raw).toFixed(decimals)
+    const target = toNumber(raw).toFixed(decimals)
     if (!known.some(k => Math.abs(k).toFixed(decimals) === target)) out.add(raw)
   }
   return [...out]
