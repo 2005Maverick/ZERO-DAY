@@ -16,6 +16,7 @@ export function TradingTeamDrawer({ isOpen, onClose, marketContext }: Props) {
   const [inputValue, setInputValue] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const chatRef = useRef<HTMLDivElement>(null)
+  const conversationRef = useRef(`cp${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`)
 
   // Scroll to bottom
   useEffect(() => {
@@ -36,39 +37,22 @@ export function TradingTeamDrawer({ isOpen, onClose, marketContext }: Props) {
     setIsLoading(true)
     
     try {
-      const response = await fetch('/api/copilot', {
+      // ADR-017: the ORUS supervisor (copilot surface: the tutor by default), with conversation memory.
+      const response = await fetch('/api/orus', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: newMessages.map(m => ({ role: m.role, content: m.content })),
-          marketContext,
+          kind: 'message',
+          conversationId: conversationRef.current,
+          message: userMessage.content,
+          surface: 'copilot',
+          history: messages.slice(-12).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content.slice(0, 4000) })),
+          context: { marketContext },
         }),
       })
-
-      if (!response.ok) {
-        throw new Error(`Server responded with ${response.status}: ${response.statusText}`)
-      }
-
-      if (!response.body) throw new Error('No readable stream')
-
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-      
-      let aiContent = ''
-      const assistantMessageId = Math.random().toString(36).substring(7)
-      
-      setMessages(prev => [...prev, { id: assistantMessageId, role: 'assistant', content: '' }])
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        
-        const chunk = decoder.decode(value, { stream: true })
-        aiContent += chunk
-        setMessages(prev => prev.map(m => m.id === assistantMessageId ? { ...m, content: aiContent } : m))
-      }
+      const data = await response.json().catch(() => ({})) as { reply?: string; error?: string; routedTo?: string }
+      if (!response.ok || !data.reply) throw new Error(data.error ?? `Server responded with ${response.status}`)
+      setMessages(prev => [...prev, { id: Math.random().toString(36).substring(7), role: 'assistant', content: data.reply! }])
     } catch (error) {
       console.error('Failed to send message:', error)
       setMessages(prev => [...prev, { id: 'error', role: 'assistant', content: 'Connection error during AI analysis.' }])
