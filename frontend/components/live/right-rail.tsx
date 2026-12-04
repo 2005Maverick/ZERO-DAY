@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { ChallengePosition } from './challenge-position'
 import { Eye, Briefcase, FileText, Newspaper, BookOpen } from 'lucide-react'
 import { useLiveSession } from '@/lib/contexts/live-session-context'
 import { useTracer } from '@/lib/behavior/tracer'
@@ -249,6 +250,7 @@ function PositionsPanel() {
                 }}
               >{p.stopPrice ? 'Remove SL' : 'Set SL -3%'}</button>
             </div>
+            <ChallengePosition symbol={p.symbol}/>
           </div>
         )
       })}

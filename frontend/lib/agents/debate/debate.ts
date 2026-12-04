@@ -1,0 +1,303 @@
+import 'server-only'
+import { z } from 'zod'
+import type { MarketSpec } from '@/lib/engine/markets'
+import type { AgentRun, AgentSpec, AgentStep, ToolContext } from '../types'
+import type { ModelCaller } from '../model'
+import { runReactAgent } from '../react-loop'
+import { runSingleShot } from '../single-shot'
+import { groundingSources, ungroundedNumbers } from '../research/grounding'
+import { RESEARCH_TOOLS, clock, getPosition, getPriceWindow, researchTools } from '../research/tools'
+import { RESEARCH_MODEL } from '../research/research'
+import { COACH_MODEL } from '../coach/coach'
+
+// ============================================================================
+// "Challenge my position" (ADR-017, "Way 3"): an adversarial debate about ONE open
+// position, at the decision minute.
+//   Round 1  Bull and Bear each run a ReAct loop with the Research agent's tools
+//            (lookback-only, market view capped at the decision minute: ADR-007),
+//            and submit an opening argument with evidence.
+//   Round 2+ each side rebuts the other in one strict-JSON call, using only the
+//            evidence already gathered (cheaper: no tools, no re-sent tool loop).
+//   Judge    one strict-JSON call that weighs the arguments. It does not tell the
+//            player to buy or sell; it says which case was better supported and why.
+// Grounding: every number any agent writes must appear in a tool result or in the
+// starting facts (which are themselves tool outputs computed by our code). A
+// violation is rejected with one repair, like Research and Coach.
+// Fallback ladder: a failed opening becomes a standard case built from the facts;
+// a failed rebuttal is skipped (noted); a failed judge becomes a template verdict.
+// path = 'full' | 'degraded' (something fell back) | 'template' (no agent succeeded).
+// Model split (ADR-008): openings on qwen (tool calling), rebuttals and judge on gpt-oss
+// (strict JSON), so the two draw on separate per-model token limits.
+// Written by Claude (2026-12-04).
+// ============================================================================
+
+export type Side = 'bull' | 'bear'
+const TOOL_NAMES = RESEARCH_TOOLS.map(t => t.name) as [string, ...string[]]
+
+export const Opening = z.object({
+  argument: z.string().min(20).max(600).describe('Your case in 2-4 sentences. Every number must come from a tool result.'),
+  evidence: z.array(z.object({
+    fact: z.string().min(1).max(200).describe('One fact, numbers copied exactly from a tool result'),
+    tool: z.enum(TOOL_NAMES).describe('The tool the fact came from'),
+  })).min(1).max(4),
+})
+export type Opening = z.infer<typeof Opening>
+
+export const Rebuttal = z.object({
+  rebuttal: z.string().min(20).max(500).describe('2-3 sentences answering the other side\'s strongest point, using only the evidence given'),
+  concession: z.string().max(200).describe('One thing the other side got right, or an empty string'),
+})
+export type Rebuttal = z.infer<typeof Rebuttal>
+
+export const Verdict = z.object({
+  verdict: z.enum(['bull_stronger', 'bear_stronger', 'balanced']).describe('Which case the evidence supported better. Not a prediction.'),
+  summary: z.string().min(20).max(600).describe('3-4 sentences weighing both cases'),
+  strongestBull: z.string().min(5).max(250),
+  strongestBear: z.string().min(5).max(250),
+  watch: z.string().min(5).max(250).describe('What, in data available now, would tip the balance'),
+  question: z.string().min(5).max(160).describe('One reflective question for the player'),
+})
+export type Verdict = z.infer<typeof Verdict>
+
+export interface DebateSetup {
+  symbol: string
+  scenarioLabel: string
+  market?: MarketSpec
+  simMinute: number
+  /** starting facts: tool outputs computed by our code at the decision minute */
+  facts: { position: unknown; window: unknown }
+}
+
+export interface DebateInput { setup: DebateSetup; rounds: 2 | 3 }
+
+export interface DebateTurn { round: number; side: Side; kind: 'opening' | 'rebuttal'; text: string; source: 'agent' | 'standard'; evidence?: Opening['evidence'] }
+
+export type DebatePath = 'full' | 'degraded' | 'template'
+
+export interface DebateRun {
+  debateId: string
+  symbol: string
+  simMinute: number
+  rounds: number
+  path: DebatePath
+  transcript: DebateTurn[]
+  verdict: Verdict
+  verdictSource: 'agent' | 'standard'
+  /** every agent run in order: the full trace (model turns, tool calls, results, tokens) */
+  runs: AgentRun<unknown>[]
+  notes: string[]
+  timings: { totalMs: number }
+}
+
+export interface DebateDeps {
+  model: ModelCaller
+  ctx: Omit<ToolContext, 'signal'>
+  newId?: () => string
+  /** total wall-clock budget; later steps are skipped (and noted) once it is spent */
+  deadlineMs?: number
+}
+
+// ─── Text the agents see ────────────────────────────────────
+
+export function describeSetup(s: DebateSetup): string {
+  return [
+    `Scenario: ${s.scenarioLabel}. It is now ${clock(s.simMinute, s.market)} ${s.market?.tz ?? 'IST'} (session minute ${s.simMinute}).`,
+    `The player holds an open position in ${s.symbol}. Starting facts (computed by the simulator, safe to quote):`,
+    `position: ${JSON.stringify(s.facts.position)}`,
+    `last 30 minutes: ${JSON.stringify(s.facts.window)}`,
+  ].join('\n')
+}
+
+const SIDE_BRIEF: Record<Side, string> = {
+  bull: 'You argue the BULL case: why holding (or adding to) this position is reasonable right now.',
+  bear: 'You argue the BEAR case: why exiting (or reducing) this position is reasonable right now.',
+}
+
+const transcriptText = (turns: readonly DebateTurn[]) =>
+  turns.map(t => `${t.side.toUpperCase()} (${t.kind}, round ${t.round}): ${t.text}${t.evidence ? ` Evidence: ${t.evidence.map(e => e.fact).join('; ')}` : ''}`).join('\n')
+
+/** Every number an agent may use: starting facts + all tool outputs gathered so far + the transcript (already checked). */
+export function evidencePool(setup: DebateSetup, runs: readonly AgentRun<unknown>[], turns: readonly DebateTurn[]): string {
+  const steps: AgentStep[] = runs.flatMap(r => r.steps)
+  return `${groundingSources(steps, describeSetup(setup))} ${transcriptText(turns)}`
+}
+
+// ─── Agent specs ────────────────────────────────────────────
+
+interface OpeningInput { setup: DebateSetup; side: Side }
+
+export function openingSpec(side: Side, symbols: readonly string[], model = RESEARCH_MODEL): AgentSpec<OpeningInput, Opening> {
+  return {
+    name: side,
+    kind: 'react',
+    model,
+    systemPrompt: [
+      'You are one side of a debate in a trading simulator that replays a historical market day for learners.',
+      SIDE_BRIEF[side],
+      'Gather evidence with the tools (at most 2 calls), then call submit_findings with your argument.',
+      'Rules:',
+      '- Every number you write must come from a tool result or the starting facts. Invented numbers are rejected.',
+      '- The tools only show the market up to now. Never claim to know what happens later.',
+      '- Argue your side as strongly as the evidence allows; do not argue the other side.',
+    ].join('\n'),
+    buildUserMessage: ({ setup }) => describeSetup(setup),
+    tools: researchTools(symbols),
+    output: Opening,
+    limits: { maxSteps: 3, maxTokens: 500, timeoutMs: 9_000, toolTimeoutMs: 1_000, maxRunTokens: 4_000 },
+    check: (out, steps, input) => {
+      const bad = ungroundedNumbers([out.argument, ...out.evidence.map(e => e.fact)].join(' '), groundingSources(steps, describeSetup(input.setup)))
+      return bad.length ? `These numbers appear in no tool result: ${bad.join(', ')}. Use only numbers from the tools or the starting facts, then submit again.` : null
+    },
+  }
+}
+
+interface RebuttalInput { setup: DebateSetup; side: Side; round: number; pool: string; transcript: string }
+
+export function rebuttalSpec(side: Side, model = COACH_MODEL): AgentSpec<RebuttalInput, Rebuttal> {
+  return {
+    name: side,
+    kind: 'single_shot',
+    model,
+    systemPrompt: [
+      'You are one side of a debate in a trading simulator that replays a historical market day for learners.',
+      SIDE_BRIEF[side],
+      'Answer the other side\'s strongest point. Use ONLY numbers that appear in the facts and the debate so far. Never predict what happens next.',
+    ].join('\n'),
+    buildUserMessage: i => `${describeSetup(i.setup)}\n\nDebate so far:\n${i.transcript}\n\nWrite your round ${i.round} rebuttal.`,
+    tools: [],
+    output: Rebuttal,
+    limits: { maxSteps: 2, maxTokens: 700, timeoutMs: 5_000, toolTimeoutMs: 0 },
+    check: (out, _s, i) => {
+      const bad = ungroundedNumbers(`${out.rebuttal} ${out.concession}`, i.pool)
+      return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. Use only numbers already given.` : null
+    },
+    reasoningEffort: 'low',
+  }
+}
+
+interface JudgeInput { setup: DebateSetup; pool: string; transcript: string }
+
+export function judgeSpec(model = COACH_MODEL): AgentSpec<JudgeInput, Verdict> {
+  return {
+    name: 'judge',
+    kind: 'single_shot',
+    model,
+    systemPrompt: [
+      'You judge a debate between a Bull and a Bear about a learner\'s open position in a trading simulator.',
+      'Weigh which case the EVIDENCE supported better. Do not tell the player to buy or sell; that is their decision.',
+      'Use ONLY numbers that appear in the facts and the debate. Never predict prices or what happens later.',
+      '"watch" names something in the data available now that would tip the balance. End with one reflective question.',
+    ].join('\n'),
+    buildUserMessage: i => `${describeSetup(i.setup)}\n\nThe debate:\n${i.transcript}`,
+    tools: [],
+    output: Verdict,
+    limits: { maxSteps: 2, maxTokens: 900, timeoutMs: 6_000, toolTimeoutMs: 0 },
+    check: (out, _s, i) => {
+      const bad = ungroundedNumbers([out.summary, out.strongestBull, out.strongestBear, out.watch, out.question].join(' '), i.pool)
+      return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. Use only numbers already given.` : null
+    },
+    reasoningEffort: 'low',
+  }
+}
+
+// ─── Deterministic fallbacks (built from the starting facts only) ──
+
+const STANDARD: Record<Side, string> = {
+  bull: 'Standard bull case (the AI side was unavailable): the reason you bought may still hold, and selling only because the price moved locks in the move. Check whether anything in your original thesis has changed.',
+  bear: 'Standard bear case (the AI side was unavailable): a position is a fresh decision every minute. If you would not buy it at this price today, holding it is the same bet. Check how much of your account it puts at risk.',
+}
+
+export function templateVerdict(): Verdict {
+  return {
+    verdict: 'balanced',
+    summary: 'The judge was unavailable, so no side is scored. Compare the two cases above: which one rests on evidence from the market data, and which on hope or fear?',
+    strongestBull: 'See the bull case above.',
+    strongestBear: 'See the bear case above.',
+    watch: 'Whether the reason you opened the position still holds.',
+    question: 'If you had no position, would you open this one now?',
+  }
+}
+
+// ─── Orchestrator ───────────────────────────────────────────
+
+/** Starting facts via the Research tools themselves (no-lookahead by construction). */
+export async function debateFacts(symbol: string, ctx: Omit<ToolContext, 'signal'>): Promise<DebateSetup['facts']> {
+  const full: ToolContext = { ...ctx, signal: new AbortController().signal }
+  return { position: await getPosition.run({ symbol }, full), window: await getPriceWindow.run({ symbol, lookbackMinutes: 30 }, full) }
+}
+
+/** Never throws: every failure degrades to a standard turn or verdict, and is noted. */
+export async function runDebate(input: DebateInput, deps: DebateDeps): Promise<DebateRun> {
+  const started = Date.now()
+  const deadline = started + (deps.deadlineMs ?? 50_000)
+  const { setup } = input
+  const symbols = Object.keys(deps.ctx.scenario.timeline)
+  const runs: AgentRun<unknown>[] = []
+  const turns: DebateTurn[] = []
+  const notes: string[] = []
+  let agentOk = 0
+  let fellBack = 0
+  const timeLeft = () => deadline - Date.now()
+
+  // Round 1: openings (sequential: they share one model's per-minute limit).
+  for (const side of ['bull', 'bear'] as const) {
+    let run: AgentRun<Opening> | null = null
+    if (timeLeft() > 2_000) {
+      try {
+        run = await runReactAgent(openingSpec(side, symbols), { setup, side }, { model: deps.model, ctx: deps.ctx })
+        runs.push(run as AgentRun<unknown>)
+      } catch (err) {
+        notes.push(`${side} opening threw: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    } else notes.push(`${side} opening skipped: time budget spent`)
+    if (run?.status === 'ok' && run.output) {
+      agentOk++
+      turns.push({ round: 1, side, kind: 'opening', text: run.output.argument, evidence: run.output.evidence, source: 'agent' })
+    } else {
+      fellBack++
+      if (run) notes.push(`${side} opening failed (${run.status}${run.error ? `: ${run.error.slice(0, 160)}` : ''}); standard case used`)
+      turns.push({ round: 1, side, kind: 'opening', text: STANDARD[side], source: 'standard' })
+    }
+  }
+
+  // Rounds 2..N: rebuttals from the gathered evidence.
+  for (let round = 2; round <= input.rounds; round++) {
+    for (const side of ['bull', 'bear'] as const) {
+      if (timeLeft() < 2_000) { notes.push(`round ${round} ${side} rebuttal skipped: time budget spent`); fellBack++; continue }
+      const run = await runSingleShot(rebuttalSpec(side), { setup, side, round, pool: evidencePool(setup, runs, turns), transcript: transcriptText(turns) }, { model: deps.model })
+      runs.push(run as AgentRun<unknown>)
+      if (run.status === 'ok' && run.output) {
+        agentOk++
+        const { rebuttal, concession } = run.output
+        turns.push({ round, side, kind: 'rebuttal', text: concession ? `${rebuttal} (Concedes: ${concession})` : rebuttal, source: 'agent' })
+      } else {
+        fellBack++
+        notes.push(`round ${round} ${side} rebuttal failed (${run.status}); skipped`)
+      }
+    }
+  }
+
+  // Judge.
+  let verdict = templateVerdict()
+  let verdictSource: DebateRun['verdictSource'] = 'standard'
+  if (timeLeft() > 2_000) {
+    const run = await runSingleShot(judgeSpec(), { setup, pool: evidencePool(setup, runs, turns), transcript: transcriptText(turns) }, { model: deps.model })
+    runs.push(run as AgentRun<unknown>)
+    if (run.status === 'ok' && run.output) { verdict = run.output; verdictSource = 'agent'; agentOk++ }
+    else { fellBack++; notes.push(`judge failed (${run.status}); template verdict used`) }
+  } else { fellBack++; notes.push('judge skipped: time budget spent') }
+
+  return {
+    debateId: deps.newId?.() ?? crypto.randomUUID(),
+    symbol: setup.symbol,
+    simMinute: setup.simMinute,
+    rounds: input.rounds,
+    path: agentOk === 0 ? 'template' : fellBack === 0 ? 'full' : 'degraded',
+    transcript: turns,
+    verdict,
+    verdictSource,
+    runs,
+    notes,
+    timings: { totalMs: Date.now() - started },
+  }
+}
