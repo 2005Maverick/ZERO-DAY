@@ -56,7 +56,10 @@ export type Opening = z.infer<typeof Opening>
 
 // Length caps are loose on purpose: live 2026-12-04, gpt-oss strict decoding failed (json_validate_failed)
 // on every rebuttal with tighter caps; the prompt asks for 2-3 sentences.
+// `stance` (2026-12-05): the speaker states its side, and the check rejects a mismatch. Seen live
+// (debate 8f6de16b): the Bear's rebuttal argued the Bull's case, copied almost word for word.
 export const Rebuttal = z.object({
+  stance: z.enum(['bull', 'bear']).describe('Your own side in this debate'),
   rebuttal: z.string().min(20).max(900).describe('2-3 sentences answering the other side\'s strongest point, using only the evidence given'),
   concession: z.string().max(400).describe('One thing the other side got right, or an empty string'),
 })
@@ -83,7 +86,7 @@ export interface DebateSetup {
 
 export interface DebateInput { setup: DebateSetup; rounds: 2 | 3 }
 
-export interface DebateTurn { round: number; side: Side; kind: 'opening' | 'rebuttal'; text: string; source: 'agent' | 'standard'; evidence?: Opening['evidence'] }
+export interface DebateTurn { round: number; side: Side; kind: 'opening' | 'rebuttal'; text: string; source: 'agent' | 'standard'; evidence?: Opening['evidence']; concession?: string }
 
 export type DebatePath = 'full' | 'degraded' | 'template'
 
@@ -259,27 +262,88 @@ export function openingSpec(side: Side, model = WRITER_MODEL): AgentSpec<Opening
   }
 }
 
-interface RebuttalInput { setup: DebateSetup; side: Side; round: number; pool: string; transcript: string }
+interface RebuttalInput {
+  setup: DebateSetup; side: Side; round: number; pool: string; transcript: string
+  /** what the other side has said so far (openings and rebuttals), newest last */
+  opponentTexts: string[]
+  /** concessions already made in this debate, by either side */
+  concessionsSoFar: string[]
+}
+
+const other = (side: Side): Side => (side === 'bull' ? 'bear' : 'bull')
+const SIDE_NAME: Record<Side, string> = { bull: 'BULL', bear: 'BEAR' }
+const SIDE_GOAL: Record<Side, string> = {
+  bull: 'holding or adding to the position',
+  bear: 'reducing or exiting the position',
+}
+
+/** Word 3-grams of a text (lower case, punctuation dropped). */
+function shingles(text: string): Set<string> {
+  const words = text.toLowerCase().replace(/\(concedes:[^)]*\)/g, ' ').match(/[a-z0-9.%]+/g) ?? []
+  const out = new Set<string>()
+  for (let i = 0; i + 2 < words.length; i++) out.add(`${words[i]} ${words[i + 1]} ${words[i + 2]}`)
+  return out
+}
+
+/** Share of `text`'s 3-grams that also appear in `source` (0 to 1). */
+export function copiedShare(text: string, source: string): number {
+  const a = shingles(text)
+  if (a.size === 0) return 0
+  const b = shingles(source)
+  let hit = 0
+  for (const g of a) if (b.has(g)) hit++
+  return hit / a.size
+}
+
+/** Above this share of the opponent's 3-grams, a rebuttal is a restatement, not a rebuttal. */
+export const COPY_LIMIT = 0.5
+
+/**
+ * The deterministic guard (2026-12-05): wrong stance, a restatement of the opponent, or a concession
+ * already made → a message the model can act on (one repair), else null.
+ */
+export function checkRebuttal(out: Rebuttal, i: RebuttalInput): string | null {
+  const problems: string[] = []
+  if (out.stance !== i.side) {
+    problems.push(`You are the ${SIDE_NAME[i.side]}: set "stance" to "${i.side}" and argue for ${SIDE_GOAL[i.side]}, not for ${SIDE_GOAL[other(i.side)]}.`)
+  }
+  const copied = Math.max(0, ...i.opponentTexts.map(t => copiedShare(out.rebuttal, t)))
+  if (copied >= COPY_LIMIT) {
+    problems.push(`Your rebuttal repeats the ${SIDE_NAME[other(i.side)]}'s own words (${Math.round(copied * 100)}% of its phrases). Answer their point from the ${SIDE_NAME[i.side]}'s side in your own words; do not restate it.`)
+  }
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9.%]+/g, ' ').trim()
+  if (out.concession && i.concessionsSoFar.some(c => norm(c) === norm(out.concession) || copiedShare(out.concession, c) >= 0.8)) {
+    problems.push('Your concession repeats one already made in this debate. Concede something different, or leave it empty.')
+  }
+  const bad = ungroundedNumbers(`${out.rebuttal} ${out.concession}`, i.pool)
+  if (bad.length) problems.push(`These numbers are not in the facts or the debate: ${bad.join(', ')}. ${NO_NEW_NUMBERS}`)
+  return problems.length ? problems.join(' ') : null
+}
 
 export function rebuttalSpec(side: Side, model = COACH_MODEL): AgentSpec<RebuttalInput, Rebuttal> {
+  const opp = other(side)
   return {
     name: side,
     kind: 'single_shot',
     model,
     systemPrompt: [
       'You are one side of a debate in a trading simulator that replays a historical market day for learners.',
-      SIDE_BRIEF[side],
-      'Answer the other side\'s strongest point. Use ONLY numbers that appear in the facts and the debate so far. Never predict what happens next.',
+      `You are the ${SIDE_NAME[side]}. You argue for ${SIDE_GOAL[side]}. The other side, the ${SIDE_NAME[opp]}, argues for ${SIDE_GOAL[opp]}.`,
+      `Rebut the ${SIDE_NAME[opp]}'s points: say why they are weaker than they look, from the ${SIDE_NAME[side]}'s side. Do not restate their argument and never argue their side.`,
+      `Set "stance" to "${side}". The concession is one thing the ${SIDE_NAME[opp]} got right, in your own words (or empty).`,
+      'Use ONLY numbers that appear in the facts and the debate so far. Never predict what happens next.',
       NO_NEW_NUMBERS,
     ].join('\n'),
-    buildUserMessage: i => `${describeSetup(i.setup)}\n\nDebate so far:\n${i.transcript}\n\nWrite your round ${i.round} rebuttal.`,
+    buildUserMessage: i => [
+      describeSetup(i.setup),
+      `\nDebate so far:\n${i.transcript}`,
+      `\nThe ${SIDE_NAME[opp]}'s latest point (rebut it; do not repeat it):\n${i.opponentTexts.at(-1) ?? '(none)'}`,
+      `\nWrite your round ${i.round} rebuttal as the ${SIDE_NAME[side]}.`,
+    ].join('\n'),
     tools: [],
     output: Rebuttal,
     limits: { maxSteps: 3, maxTokens: 1_200, timeoutMs: 9_000, toolTimeoutMs: 0 },   // hidden reasoning counts against maxTokens
-    check: (out, _s, i) => {
-      const bad = ungroundedNumbers(`${out.rebuttal} ${out.concession}`, i.pool)
-      return bad.length ? `These numbers are not in the facts or the debate: ${bad.join(', ')}. ${NO_NEW_NUMBERS}` : null
-    },
+    check: (out, _s, i) => checkRebuttal(out, i),
     reasoningEffort: 'low',
     jsonObjectFallback: true,
   }
@@ -380,12 +444,16 @@ export async function runDebate(input: DebateInput, deps: DebateDeps): Promise<D
   for (let round = 2; round <= input.rounds; round++) {
     for (const side of ['bull', 'bear'] as const) {
       if (timeLeft() < 2_000) { notes.push(`round ${round} ${side} rebuttal skipped: time budget spent`); fellBack++; continue }
-      const run = await runSingleShot(rebuttalSpec(side), { setup, side, round, pool: evidencePool(setup, runs, turns), transcript: transcriptText(turns) }, { model: deps.model })
+      const run = await runSingleShot(rebuttalSpec(side), {
+        setup, side, round, pool: evidencePool(setup, runs, turns), transcript: transcriptText(turns),
+        opponentTexts: turns.filter(t => t.side !== side).map(t => t.text),
+        concessionsSoFar: turns.flatMap(t => (t.concession ? [t.concession] : [])),
+      }, { model: deps.model })
       runs.push(run as AgentRun<unknown>)
       if (run.status === 'ok' && run.output) {
         agentOk++
         const { rebuttal, concession } = run.output
-        turns.push({ round, side, kind: 'rebuttal', text: concession ? `${rebuttal} (Concedes: ${concession})` : rebuttal, source: 'agent' })
+        turns.push({ round, side, kind: 'rebuttal', text: concession ? `${rebuttal} (Concedes: ${concession})` : rebuttal, source: 'agent', ...(concession ? { concession } : {}) })
       } else {
         fellBack++
         notes.push(`round ${round} ${side} rebuttal failed (${run.status}${run.error ? `: ${run.error.slice(0, 200)}` : ''}); skipped`)

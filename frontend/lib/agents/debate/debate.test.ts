@@ -3,7 +3,7 @@ import { buy, drive, qtyFor, COV20_DATASET } from '@/lib/monitor/test-helpers'
 import { ModelCallError, scriptedModel, type ScriptedTurn } from '../model'
 import type { ToolContext } from '../types'
 import { clock } from '../research/tools'
-import { debateFacts, debateTools, describeSetup, runDebate, EVIDENCE_MODEL, JUDGE_MODEL, WRITER_MODEL, type DebateInput } from './debate'
+import { copiedShare, COPY_LIMIT, debateFacts, debateTools, describeSetup, runDebate, EVIDENCE_MODEL, JUDGE_MODEL, WRITER_MODEL, type DebateInput } from './debate'
 
 // ADR-017: the Bull/Bear/Judge debate with scripted models (no live LLM). The "regression"
 // tests reproduce each failure shape seen in the real app on 2026-12-04 (path 'template').
@@ -20,13 +20,13 @@ async function input(rounds: 2 | 3 = 2): Promise<DebateInput> {
 
 const toolTurn = (args: unknown = { symbol: 'INDIGO', lookbackMinutes: 15 }, name = 'get_price_window'): ScriptedTurn => ({ toolCalls: [{ name, args }] })
 const opening = (argument: string): ScriptedTurn => ({ text: JSON.stringify({ argument, evidence: [{ fact: 'the price moved over the window', tool: 'get_price_window' }] }) })
-const rebut = (rebuttal: string): ScriptedTurn => ({ text: JSON.stringify({ rebuttal, concession: '' }) })
+const rebut = (rebuttal: string, stance: 'bull' | 'bear' = 'bull', concession = ''): ScriptedTurn => ({ text: JSON.stringify({ stance, rebuttal, concession }) })
 const verdict = { verdict: 'balanced', summary: 'Both cases rest on the same short window; neither is decisive here.', strongestBull: 'The thesis may hold.', strongestBear: 'Risk is concentrated.', watch: 'Whether the index keeps falling.', question: 'Would you open this position now?' }
 const judge: ScriptedTurn = { text: JSON.stringify(verdict) }
 const BULL = 'Holding is reasonable: the recent move is within the normal range for this stock.'
 const BEAR = 'Exiting is reasonable: the position concentrates risk in one falling stock.'
 const http400 = (msg: string, kind: 'tool_use_failed' | 'json_validate_failed') => ({ error: new ModelCallError(kind, `Groq 400: ${msg}`, 400) })
-const happy = (): ScriptedTurn[] => [toolTurn(), opening(BULL), toolTurn(), opening(BEAR), rebut('The bear ignores that the position is still small.'), rebut('Small or not, it is all in one stock.'), judge]
+const happy = (): ScriptedTurn[] => [toolTurn(), opening(BULL), toolTurn(), opening(BEAR), rebut('The bear ignores that the position is still small.'), rebut('Small or not, it is all in one stock.', 'bear'), judge]
 
 describe('runDebate', () => {
   it('starting facts come from the no-lookahead tools at the decision minute', async () => {
@@ -51,7 +51,7 @@ describe('runDebate', () => {
   })
 
   it('3 rounds → two rebuttals per side', async () => {
-    const model = scriptedModel([toolTurn(), opening(BULL), toolTurn(), opening(BEAR), rebut('Bull round two point here.'), rebut('Bear round two point here.'), rebut('Bull round three point here.'), rebut('Bear round three point here.'), judge])
+    const model = scriptedModel([toolTurn(), opening(BULL), toolTurn(), opening(BEAR), rebut('The bear overstates a single weak half hour.'), rebut('One position this large is still concentrated risk.', 'bear'), rebut('Concentration matters less when the cost basis is close.'), rebut('A close cost basis does not protect against a falling index.', 'bear'), judge])
     const run = await runDebate(await input(3), { model, ctx })
     expect(run.transcript).toHaveLength(6)
     expect(run.path).toBe('full')
@@ -154,5 +154,53 @@ describe('regressions from the real app (2026-12-04, path "template")', () => {
     const run = await runDebate(await input(2), { model, ctx })
     expect(run.path).toBe('full')
     expect(run.runs[0].steps.some(s => s.type === 'tool' && s.name === 'get_price_window' && s.result)).toBe(true)
+  })
+})
+
+describe('rebuttal guard (2026-12-05, debate 8f6de16b: the Bear restated the Bull and argued bullish)', () => {
+  const BULL_TEXT = 'However, the last 30 minutes show a gain and the price is above its hourly average, indicating a short-term upward bias. The RSI signals oversold conditions, suggesting further upside for the position.'
+  const copyOfBull = 'However, the last 30 minutes show a gain and the price is above its hourly average, indicating a short-term upward bias. The RSI signals oversold conditions, suggesting further upside.'
+
+  it('a Bear rebuttal that copies the Bull is rejected with a reason, and the repaired one is kept', async () => {
+    const turns = happy()
+    const model = scriptedModel([...turns.slice(0, 4), rebut(BULL_TEXT), rebut(copyOfBull, 'bear'), rebut('A short bounce inside a falling day is not a reason to keep the risk.', 'bear'), judge])
+    const run = await runDebate(await input(2), { model, ctx })
+    expect(JSON.stringify(model.requests[6].messages)).toMatch(/repeats the BULL's own words/)
+    expect(run.transcript[3]).toMatchObject({ side: 'bear', text: 'A short bounce inside a falling day is not a reason to keep the risk.' })
+    expect(run.path).toBe('full')
+  })
+
+  it('a rebuttal with the wrong stance is rejected; still wrong after the repairs → skipped, noted, path degraded', async () => {
+    const turns = happy()
+    const wrong = rebut('Holding is the better choice because the stock looks oversold now.', 'bull')
+    const model = scriptedModel([...turns.slice(0, 5), wrong, wrong, wrong, judge])
+    const run = await runDebate(await input(2), { model, ctx })
+    expect(JSON.stringify(model.requests[6].messages)).toMatch(/stance[^a-z]+to[^a-z]+bear/)
+    expect(run.transcript.filter(t => t.kind === 'rebuttal').map(t => t.side)).toEqual(['bull'])
+    expect(run.notes.join(' ')).toMatch(/round 2 bear rebuttal failed \(invalid_output/)
+    expect(run.path).toBe('degraded')
+  })
+
+  it('a concession identical to one already made is rejected', async () => {
+    const turns = happy()
+    const same = 'The position is only up a little and the stock has fallen hard today.'
+    const model = scriptedModel([...turns.slice(0, 4), rebut('The bear ignores that the position is still small.', 'bull', same), rebut('Small or not, it is all in one stock.', 'bear', same), rebut('Small or not, it is all in one stock.', 'bear', 'The thesis may still hold.'), judge])
+    const run = await runDebate(await input(2), { model, ctx })
+    expect(JSON.stringify(model.requests[6].messages)).toMatch(/concession repeats one already made/)
+    expect(run.transcript[3].concession).toBe('The thesis may still hold.')
+  })
+
+  it("each side is told who it is and gets the opponent's latest point to rebut", async () => {
+    const model = scriptedModel(happy())
+    await runDebate(await input(2), { model, ctx })
+    const bear = JSON.stringify(model.requests[5].messages)
+    expect(bear).toMatch(/You are the BEAR. You argue for reducing or exiting/)
+    expect(bear).toMatch(/The BULL's latest point \(rebut it; do not repeat it\)/)
+    expect(bear).toContain('The bear ignores that the position is still small.')
+  })
+
+  it('copiedShare: a restatement scores high, a real rebuttal low', () => {
+    expect(copiedShare(copyOfBull, BULL_TEXT)).toBeGreaterThanOrEqual(COPY_LIMIT)
+    expect(copiedShare('A short bounce inside a falling day is not a reason to keep the risk; the RSI only says how fast it fell.', BULL_TEXT)).toBeLessThan(0.2)
   })
 })
