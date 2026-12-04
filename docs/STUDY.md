@@ -1,6 +1,7 @@
 # 5.4 Study design: does the coach reduce behavioural mistakes?
 
 **Status:** the protocol and the tooling are ready; the study itself needs participants (your task). Written 2026-10-03.
+**Update 2026-12-04:** consent screen (`/study/consent`, migration `20261204100000_study_consent.sql`, withdrawal with data deletion), the analysis below implemented and tested (`lib/study/analysis.ts`), an optional third arm (`NEXT_PUBLIC_STUDY_ARMS=3`: pause only), and a SIMULATED pilot with a power estimate (`npm run study:pilot`, `docs/evidence/study-pilot-2026-12-04.md`). Still needed: real participants, and a real contact address in `NEXT_PUBLIC_STUDY_CONTACT`.
 **Thesis claim:** *users who receive in-the-moment agent feedback make fewer behavioural mistakes over repeated sessions than users who don't.*
 
 ## Why a control group is needed
@@ -66,4 +67,4 @@ order by user_id, ended_at;
 
 ## Ethics
 
-Get informed consent before collecting data (the consent screen is on the roadmap). Store no names in exports, only Supabase user ids. Let participants withdraw (delete their rows; `on delete cascade` from `auth.users` removes everything).
+Get informed consent before collecting data: with study mode on, the live room sends anyone who hasn't consented to `/study/consent` first. Set `NEXT_PUBLIC_STUDY_CONTACT` before recruiting. Store no names in exports, only Supabase user ids. Participants withdraw on `/study/consent` (`withdraw_from_study(true)` deletes their sessions and, by cascade, their logs and agent traces).

@@ -14,6 +14,7 @@ import { LiveCoachPrompts } from '@/components/live/live-coach-prompts'
 import { TraceBridge } from '@/lib/behavior/trace-bridge'
 import { LiveAgents } from '@/components/live/live-agents'
 import { ProgressRecorder } from '@/components/progress/progress-recorder'
+import { ConsentGate } from '@/components/app/consent-gate'
 import {
   NewsDropOverlay, CircuitBreakerOverlay, EndOfDayModal,
   OrderTypeCoach, SizingCoach,
@@ -24,12 +25,14 @@ export default function LiveRoomPage({ params }: { params: Promise<{ id: string 
   // M4: the route picks the scenario. Unknown ids 404 instead of silently playing COV-20.
   if (!SCENARIOS[id]) notFound()
   return (
+    <ConsentGate>
     <LiveSessionProvider scenarioId={id}>
       <TraceBridge />
       <LiveAgents />
       <ProgressRecorder />
       <LiveRoomShell />
     </LiveSessionProvider>
+    </ConsentGate>
   )
 }
 
