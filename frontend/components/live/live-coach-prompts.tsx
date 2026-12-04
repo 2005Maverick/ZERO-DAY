@@ -89,16 +89,36 @@ function promptsFor(s: ScenarioInfo): Prompt[] {
 }
 
 export function LiveCoachPrompts() {
-  const { state, dispatch, scenario } = useLiveSession()
+  const { state, dispatch, scenario, resumedAt } = useLiveSession()
   const prompts = useMemo(() => promptsFor(scenario), [scenario])
   const { track } = useTracer()
+  // Remembered per session so a page refresh (resume) doesn't replay prompts already
+  // seen or skipped (2026-12-05). A brand-new session starts clean.
+  const memoKey = `zdm-coach-prompts:${state.scenarioId}`
   const [seenMinutes, setSeenMinutes] = useState<Set<number>>(new Set())
   const [activePrompt, setActivePrompt] = useState<Prompt | null>(null)
   const [skipAll, setSkipAll] = useState(false)
+  const [memoReady, setMemoReady] = useState(false)
+  useEffect(() => {
+    try {
+      if (resumedAt === null) { window.localStorage.removeItem(memoKey) }
+      else {
+        const m = JSON.parse(window.localStorage.getItem(memoKey) ?? 'null') as { seen?: number[]; skipAll?: boolean } | null
+        const seen = new Set<number>([...(m?.seen ?? []), ...prompts.filter(p => p.triggerMinute < resumedAt).map(p => p.triggerMinute)])
+        setSeenMinutes(seen)
+        if (m?.skipAll) setSkipAll(true)
+      }
+    } catch { /* storage unavailable: prompts behave as before */ }
+    setMemoReady(true)
+  }, [memoKey, resumedAt, prompts])
+  useEffect(() => {
+    if (!memoReady) return
+    try { window.localStorage.setItem(memoKey, JSON.stringify({ seen: [...seenMinutes], skipAll })) } catch { /* see above */ }
+  }, [memoReady, memoKey, seenMinutes, skipAll])
 
   // Trigger when currentMinute crosses a threshold
   useEffect(() => {
-    if (skipAll) return
+    if (!memoReady || skipAll) return
     if (state.status !== 'LIVE' && state.status !== 'PAUSED') return
 
     for (const p of prompts) {
@@ -115,7 +135,7 @@ export function LiveCoachPrompts() {
         break
       }
     }
-  }, [state.currentMinute, state.status, seenMinutes, skipAll, dispatch, prompts])
+  }, [memoReady, state.currentMinute, state.status, seenMinutes, skipAll, dispatch, prompts])
 
   function dismiss() {
     setActivePrompt(null)

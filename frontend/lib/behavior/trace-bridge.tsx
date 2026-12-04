@@ -28,7 +28,7 @@ export function TraceBridge() {
   useEffect(() => {
     if (state.started && !sessionStartedRef.current) {
       sessionStartedRef.current = true
-      track('session_start', state.currentMinute, { startingCash: state.cash })
+      track('session_start', state.currentMinute, { startingCash: state.cash, scenarioId: state.scenarioId })
     }
   }, [state.started, state.cash, state.currentMinute, track])
 

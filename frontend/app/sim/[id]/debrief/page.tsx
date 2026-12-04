@@ -29,7 +29,7 @@ export default function DebriefPage({ params }: { params: Promise<{ id: string }
   const [events, setEvents] = useState<TraceEvent[]>([])
 
   useEffect(() => {
-    const persisted = readTrace()
+    const persisted = readTrace(id)
     if (!persisted || persisted.events.length === 0) {
       setLoadState('no-data')
       return

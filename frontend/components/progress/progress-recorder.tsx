@@ -10,6 +10,7 @@ import { useLiveSession, savedServerSessionId } from '@/lib/contexts/live-sessio
 import { scorecard } from '@/lib/scoring/scorecard'
 import { updateProgress } from '@/lib/progress/use-progress'
 import { recordSession } from '@/lib/progress/store'
+import { saveTraceFor } from '@/lib/behavior/tracer'
 
 export function ProgressRecorder() {
   const { state, journal, scenario } = useLiveSession()
@@ -23,6 +24,7 @@ export function ProgressRecorder() {
       const result = scorecard(journal, scenario.dataset)
       const id = savedServerSessionId(state.scenarioId) ?? `local-${state.scenarioId}-${startedAt.current}`
       updateProgress(p => recordSession(p, { id, ended_at: new Date().toISOString(), result, source: 'local' }, new Date()))
+      saveTraceFor(state.scenarioId)
     } catch (e) {
       console.error('[progress] could not score the session:', e)
     }
