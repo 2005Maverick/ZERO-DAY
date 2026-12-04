@@ -178,6 +178,12 @@ it('market realism evaluation (ADR-015)', () => {
     const r = impact[id]
     L.push(`| ${id} | ${r.sym} | ${r.allFilled ? 'all 20' : 'NOT all'} | ${cell(r.sellNotionalPctOfCash, 1)} | ${cell(r.slippagePct)} | ${cell(r.gapAtSellPct)} | ${cell(r.gap10Pct)} | ${cell(r.gap30Pct)} | ${cell(r.gap60Pct)} |`)
   }
+  L.push('', '## Reading these numbers (structural caveats, true for any run)', '')
+  L.push('- The criteria are lenient. Real 1-minute stock returns usually have excess kurtosis far above 1 (Cont 2001); "pass" means "fatter than normal", not "as fat as real".')
+  L.push('- The replay 1-minute reconstruction has zero close error and full range coverage by construction: it is pinned to the real open, high, low and close (ADR-009). Its fidelity shows the pinning, not realism.')
+  L.push('- "Replay as played" covers less than the full range because the engine prices each minute at a 5-minute bar close, which rarely sits at the intrabar high or low.')
+  L.push('- The no-agent baseline is not anchored to the day, so its poor fidelity is expected: it shows what the anchor traders contribute.')
+  L.push("- The reactive crowd's parameters were tuned by hand on these same four scenarios (seeds 0–5). There is no out-of-sample scenario.")
   L.push('')
   writeFileSync(`${OUT_DIR}${STAMP}.md`, L.join('\n'))
 
