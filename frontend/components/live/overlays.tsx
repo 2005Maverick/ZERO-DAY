@@ -359,7 +359,7 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
 
 // ─── Order-type coach modal ────────────────────────────────
 
-export function OrderTypeCoach({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function OrderTypeCoach({ open, onClose, onConfirm }: { open: boolean; onClose: () => void; onConfirm?: () => void }) {
   return (
     <AnimatePresence>
       {open && (
@@ -420,7 +420,7 @@ export function OrderTypeCoach({ open, onClose }: { open: boolean; onClose: () =
                 </div>
               ))}
             </div>
-            <button onClick={onClose} style={{
+            <button onClick={onConfirm ?? onClose} style={{
               marginTop: '16px', width: '100%',
               padding: '12px',
               background: 'linear-gradient(180deg, #06B6D4, #0E7490)',
@@ -440,7 +440,7 @@ export function OrderTypeCoach({ open, onClose }: { open: boolean; onClose: () =
 
 // ─── Position-sizing coach modal ───────────────────────────
 
-export function SizingCoach({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SizingCoach({ open, onClose, onConfirm }: { open: boolean; onClose: () => void; onConfirm?: () => void }) {
   return (
     <AnimatePresence>
       {open && (
@@ -481,7 +481,7 @@ export function SizingCoach({ open, onClose }: { open: boolean; onClose: () => v
             }}>
               Why: even great traders are wrong 40% of the time. If one bad trade can wipe 40% of your account, three bad trades end you.
             </p>
-            <button onClick={onClose} style={{
+            <button onClick={onConfirm ?? onClose} style={{
               width: '100%', padding: '12px',
               background: 'linear-gradient(180deg, #FFB830, #B07F32)',
               border: '1px solid #FFB830', borderRadius: '6px',

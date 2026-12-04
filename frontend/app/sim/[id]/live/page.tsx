@@ -50,6 +50,14 @@ function LiveRoomShell() {
   const [exitConfirm, setExitConfirm] = useState(false)
   const [orderCoach, setOrderCoach] = useState(false)
   const [sizingCoach, setSizingCoach] = useState(false)
+  // The explainer's "Place my order" button continues the order that opened it.
+  const pendingPlace = useRef<(() => void) | null>(null)
+  const confirmPlace = (close: () => void) => {
+    const place = pendingPlace.current
+    pendingPlace.current = null
+    close()
+    place?.()
+  }
   const { state, dispatch, resumedAt, discardSaved, clock, market } = useLiveSession()
   const [resumeNotice, setResumeNotice] = useState(false)
 
@@ -122,8 +130,8 @@ function LiveRoomShell() {
           </div>
           <div style={{ gridColumn: 1, gridRow: 2, minHeight: 0 }}>
             <BottomDock
-              onShowOrderCoach={() => setOrderCoach(true)}
-              onShowSizingCoach={() => setSizingCoach(true)}
+              onShowOrderCoach={place => { pendingPlace.current = place; setOrderCoach(true) }}
+              onShowSizingCoach={place => { pendingPlace.current = place; setSizingCoach(true) }}
             />
           </div>
         </div>
@@ -148,8 +156,8 @@ function LiveRoomShell() {
       <NewsDropOverlay/>
       <CircuitBreakerOverlay/>
       <EndOfDayModal onContinue={() => router.push(`/sim/${state.scenarioId}/debrief`)}/>
-      <OrderTypeCoach open={orderCoach} onClose={() => setOrderCoach(false)}/>
-      <SizingCoach open={sizingCoach} onClose={() => setSizingCoach(false)}/>
+      <OrderTypeCoach open={orderCoach} onClose={() => { pendingPlace.current = null; setOrderCoach(false) }} onConfirm={() => confirmPlace(() => setOrderCoach(false))}/>
+      <SizingCoach open={sizingCoach} onClose={() => { pendingPlace.current = null; setSizingCoach(false) }} onConfirm={() => confirmPlace(() => setSizingCoach(false))}/>
 
       {resumeNotice && resumedAt !== null && (
         <div role="status" data-testid="resume-notice" style={{

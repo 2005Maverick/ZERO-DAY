@@ -9,9 +9,11 @@ import { clockAt } from '@/lib/engine/markets'
 
 type Tab = 'ticket' | 'journal' | 'lessons'
 
+// The coach buttons say "Place my order" / "Place order anyway": the callback passed
+// to onShow…Coach places it (it used to only close the explainer). 2026-12-04, Claude.
 export function BottomDock({ onShowOrderCoach, onShowSizingCoach }: {
-  onShowOrderCoach: () => void
-  onShowSizingCoach: () => void
+  onShowOrderCoach: (place: () => void) => void
+  onShowSizingCoach: (place: () => void) => void
 }) {
   const [tab, setTab] = useState<Tab>('ticket')
 
@@ -67,7 +69,7 @@ export function BottomDock({ onShowOrderCoach, onShowSizingCoach }: {
 
 // ─── Order Ticket ──────────────────────────────────────────
 
-function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach: () => void; onShowSizingCoach: () => void }) {
+function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach: (place: () => void) => void; onShowSizingCoach: (place: () => void) => void }) {
   const { state, dispatch, ltp, prevClose, market } = useLiveSession()
   const symbol = state.activeSymbol
   const last = ltp(symbol)
@@ -133,15 +135,15 @@ function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach
 
   const canPlace = !errorMsg
 
-  function placeOrder() {
+  function placeOrder(seen: { orderType?: boolean; sizing?: boolean } = {}) {
     if (!canPlace) return
-    if (!state.coachShown.orderType && side === 'BUY') {
-      onShowOrderCoach()
+    if (!seen.orderType && !state.coachShown.orderType && side === 'BUY') {
+      onShowOrderCoach(() => placeOrder({ ...seen, orderType: true }))
       dispatch({ type: 'MARK_COACH_SHOWN', coach: 'orderType' })
       return
     }
-    if (tooBig && !state.coachShown.sizing && side === 'BUY') {
-      onShowSizingCoach()
+    if (!seen.sizing && tooBig && !state.coachShown.sizing && side === 'BUY') {
+      onShowSizingCoach(() => placeOrder({ ...seen, sizing: true }))
       dispatch({ type: 'MARK_COACH_SHOWN', coach: 'sizing' })
       return
     }
@@ -361,7 +363,7 @@ function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach
         )}
 
         <button
-          onClick={placeOrder}
+          onClick={() => placeOrder()}
           disabled={!canPlace}
           style={{
             padding: '14px',
