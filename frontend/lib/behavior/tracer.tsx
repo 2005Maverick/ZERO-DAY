@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
 import type { TraceEvent, EventKind } from './types'
 
 const STORAGE_KEY = 'zdm-trace'
@@ -50,13 +50,12 @@ export function TracerProvider({ children }: { children: ReactNode }) {
   const startedAtRef = useRef(Date.now())
   const [events, setEvents] = useState<TraceEvent[]>([])
 
-  // Persist to localStorage on every event push. An EMPTY fresh session is never
-  // written: it used to overwrite the previous session's trace on every page load,
-  // so the debrief said "No session data found" after any reload (2026-12-05).
-  useEffect(() => {
-    if (events.length === 0) return
-    persist({ sessionId, startedAt: startedAtRef.current, events })
-  }, [events, sessionId])
+  // Events live in a ref and are written to localStorage INSIDE track(), not in an
+  // effect after the next render. The effect version raced the session end: the
+  // per-day copy for the debrief was taken before 'session_end' reached storage, so
+  // the debrief fell back to the starting cash and said "+₹0" (live test 2026-12-05).
+  // An empty fresh session is never written (it would overwrite the previous trace).
+  const eventsRef = useRef<TraceEvent[]>([])
 
   const track = useCallback((kind: EventKind, simMinute: number, data?: Record<string, unknown>) => {
     const event: TraceEvent = {
@@ -65,10 +64,13 @@ export function TracerProvider({ children }: { children: ReactNode }) {
       kind,
       ...(data ? { data } : {}),
     }
-    setEvents(prev => [...prev, event])
-  }, [])
-
+    const next = [...eventsRef.current, event]
+    eventsRef.current = next
+    recordTrace({ sessionId, startedAt: startedAtRef.current, events: next })
+    setEvents(next)
+  }, [sessionId])
   const reset = useCallback(() => {
+    eventsRef.current = []
     setEvents([])
     if (typeof window !== 'undefined') {
       try { localStorage.removeItem(STORAGE_KEY) } catch {}
@@ -91,6 +93,15 @@ export function useTracer(): TracerContextValue {
 }
 
 const scenarioKey = (scenarioId: string) => `${STORAGE_KEY}:${scenarioId}`
+
+/** Writes the shared trace now; when the session has just ended, also keeps that day's copy. */
+export function recordTrace(state: TraceState): void {
+  persist(state)
+  const last = state.events[state.events.length - 1]
+  if (last?.kind !== 'session_end') return
+  const scenarioId = state.events.find(e => e.kind === 'session_start')?.data?.scenarioId
+  if (typeof scenarioId === 'string') saveTraceFor(scenarioId)
+}
 
 /** Keeps a copy of the current trace for one scenario (called when its live session ends),
  *  so later activity (another session, an Academy drill) can't replace that day's debrief. */
