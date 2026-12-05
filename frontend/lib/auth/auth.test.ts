@@ -54,7 +54,7 @@ describe('decideAccess (route guard rules)', () => {
   const inn = { signedIn: true, enforce: true }
 
   it('lets signed-out users reach public pages', () => {
-    for (const p of ['/', '/login', '/signup', '/auth/callback']) expect(decideAccess(p, '', out)).toEqual({ action: 'allow' })
+    for (const p of ['/', '/login', '/signup', '/privacy', '/terms', '/auth/callback']) expect(decideAccess(p, '', out)).toEqual({ action: 'allow' })
   })
 
   it('sends signed-out users to login, remembering where they were going', () => {

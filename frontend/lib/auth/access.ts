@@ -4,7 +4,8 @@ import { DEFAULT_AFTER_LOGIN } from './redirect'
 // rules are unit-tested without running Next; proxy.ts applies the result.
 
 /** Reachable while signed out. Everything else (that the proxy matches) requires login. */
-const PUBLIC_PATHS = ['/', '/login', '/signup']
+// /privacy and /terms are linked from the login and signup pages, so signed-out visitors must reach them.
+const PUBLIC_PATHS = ['/', '/login', '/signup', '/privacy', '/terms']
 const PUBLIC_PREFIXES = ['/auth/']
 
 export type AccessDecision = { action: 'allow' } | { action: 'redirect'; to: string }
