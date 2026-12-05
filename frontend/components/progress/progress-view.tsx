@@ -4,6 +4,7 @@
 // Supabase) and the local fallback (demo mode / not signed in: sessions scored in
 // this browser, lib/progress). Extracted from app/progress/page.tsx (2026-12-04, Claude).
 
+import { LocalTime } from '@/components/ui/local-time'
 import Link from 'next/link'
 import { progression, isScorecard } from '@/lib/scoring/progression'
 import type { Scorecard } from '@/lib/scoring/scorecard'
@@ -105,7 +106,7 @@ export function ProgressView({ rows, auditLinks }: { rows: ProgressRow[]; auditL
                 {prog.points.map((p, i) => (
                   <tr key={p.sessionId} style={{ borderTop: '1px solid #161616' }}>
                     <td style={{ padding: '6px 0', color: MUTED }}>{i + 1}</td>
-                    <td style={{ padding: '6px 0' }}>{new Date(p.endedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                    <td style={{ padding: '6px 0' }}><LocalTime iso={p.endedAt}/></td>
                     <td style={{ padding: '6px 0' }}>{p.scenarioId}</td>
                     <td style={{ padding: '6px 0', textAlign: 'right', fontFamily: 'var(--font-jetbrains), monospace' }}>{p.flaggedPer10 ?? '—'}</td>
                     <td style={{ padding: '6px 0', textAlign: 'right', fontFamily: 'var(--font-jetbrains), monospace', color: tone(p.returnPct) }}>{pct(p.returnPct)}</td>

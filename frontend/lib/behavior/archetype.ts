@@ -1,52 +1,69 @@
 import type { Archetype, ArchetypeCard, BehaviorProfile, Mistake } from './types'
 
-const ARCHETYPE_DEF: Record<Archetype, { oneLiner: string; traits: string[] }> = {
+type Trait = { text: string; holds: (p: BehaviorProfile, has: (id: Mistake['id']) => boolean) => boolean }
+
+// Every trait carries the test that makes it true. Only traits that hold for THIS
+// session are shown: the debrief used to print all three of an archetype's bullets
+// regardless ("Set stop losses on most or all trades" next to "SL usage 0%", live
+// test 2026-12-05).
+const ARCHETYPE_DEF: Record<Archetype, { oneLiner: string; traits: Trait[] }> = {
   Methodical: {
     oneLiner: 'Defines risk before reward, sizes small, reads the room.',
     traits: [
-      'Set stop losses on most or all trades',
-      'Position sizes stayed within sensible bounds',
-      'Engaged with news context before acting',
+      { text: 'Set stop losses on most or all trades', holds: p => p.slUsageRate >= 0.7 },
+      { text: 'Position sizes stayed within sensible bounds', holds: p => p.avgPositionSizePct <= 0.15 },
+      { text: 'Engaged with news context before acting', holds: p => p.newsViewedRate >= 0.5 && p.newsReflexCount === 0 },
     ],
   },
   Cowboy: {
     oneLiner: 'Big sizes, no stops, fast clicks. Lottery-ticket style.',
     traits: [
-      'Position sizes far exceeded recommended limits',
-      'Few or no stop losses defined',
-      'Trades placed quickly after entries with little setup',
+      { text: 'Position sizes far exceeded recommended limits', holds: (_, has) => has('OVERSIZED_POSITION') },
+      { text: 'Few or no stop losses defined', holds: p => p.slUsageRate < 0.3 },
+      { text: 'Trades placed quickly after entries with little setup', holds: p => p.thesisRate < 0.6 },
     ],
   },
   Frozen: {
     oneLiner: 'Watched more than acted. Decision paralysis.',
     traits: [
-      'Few or no trades placed during the session',
-      'Significant time spent paused',
-      'Signals were available but not acted on',
+      { text: 'Few or no trades placed during the session', holds: p => p.tradeCount <= 1 },
+      { text: 'Significant time spent paused', holds: p => p.pauseMinutes > 5 },
+      { text: 'Signals were available but not acted on', holds: p => p.newsViewedRate >= 0.5 },
     ],
   },
   Reactive: {
     oneLiner: 'Trades fast on news, slow on analysis. Signal-blind.',
     traits: [
-      'Multiple trades placed within seconds of news drops',
-      'Theses were short or missing',
-      'Behavior driven by headlines, not setups',
+      { text: 'Multiple trades placed within seconds of news drops', holds: p => p.newsReflexCount >= 2 },
+      { text: 'Theses were short or missing', holds: p => p.thesisRate < 0.4 },
+      { text: 'Behavior driven by headlines, not setups', holds: p => p.newsReflexCount >= 2 },
     ],
   },
   RevengeTrader: {
     oneLiner: 'Doubles down after losses. Emotion over plan.',
     traits: [
-      'Trade size grew significantly after a realized loss',
-      'Fast follow-up trades with weak rationale',
-      'Risk management overridden by chasing the loss',
+      { text: 'Trade size grew significantly after a realized loss', holds: (_, has) => has('REVENGE_TRADE') },
+      { text: 'Fast follow-up trades with weak rationale', holds: p => p.thesisRate < 0.6 },
+      { text: 'Risk management overridden by chasing the loss', holds: p => p.slUsageRate < 0.5 },
     ],
   },
   Paperhanded: {
     oneLiner: 'Cuts winners early, hopes on losers. Disposition effect.',
     traits: [
-      'Average winner was held far shorter than average loser',
-      'Profits taken at small gains, losses left to grow',
-      'Hope rather than rules drove exits',
+      { text: 'Average winner was held far shorter than average loser', holds: (_, has) => has('DISPOSITION_EFFECT') },
+      { text: 'Profits taken at small gains, losses left to grow', holds: (_, has) => has('DISPOSITION_EFFECT') },
+      { text: 'Hope rather than rules drove exits', holds: p => p.slUsageRate < 0.5 },
+    ],
+  },
+  Developing: {
+    oneLiner: 'No settled style yet. A few more sessions will show your pattern.',
+    traits: [
+      // Habits to work on first, then what went well (the card shows three).
+      { text: 'Traded without stop losses', holds: p => p.tradeCount > 0 && p.slUsageRate < 0.3 },
+      { text: 'Traded within seconds of a headline', holds: p => p.newsReflexCount > 0 },
+      { text: 'Set stop losses on most trades', holds: p => p.slUsageRate >= 0.7 },
+      { text: 'Position sizes stayed within sensible bounds', holds: p => p.avgPositionSizePct <= 0.15 },
+      { text: 'Wrote a thesis for most trades', holds: p => p.thesisRate >= 0.6 },
     ],
   },
 }
@@ -79,8 +96,8 @@ export function classifyArchetype(profile: BehaviorProfile, mistakes: Mistake[])
     archetype = 'Methodical'
     confidence = 0.85
   } else {
-    // Default to weakest match — not strongly any archetype
-    archetype = 'Methodical'
+    // Nothing fits clearly: say so rather than calling the player Methodical.
+    archetype = 'Developing'
     confidence = 0.45
   }
 
@@ -89,6 +106,6 @@ export function classifyArchetype(profile: BehaviorProfile, mistakes: Mistake[])
     archetype,
     confidence,
     oneLiner: def.oneLiner,
-    traits: def.traits,
+    traits: def.traits.filter(t => t.holds(profile, has)).map(t => t.text).slice(0, 3),
   }
 }

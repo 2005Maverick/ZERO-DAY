@@ -158,12 +158,13 @@ export type Archetype =
   | 'Reactive'        // Trades within seconds of news drops
   | 'RevengeTrader'   // Sizes grow after losses
   | 'Paperhanded'     // Exits winners early, holds losers
+  | 'Developing'      // No clear style yet (the default when nothing above fits)
 
 export interface ArchetypeCard {
   archetype: Archetype
   confidence: number             // 0-1
   oneLiner: string
-  traits: string[]               // 3 short bullets
+  traits: string[]               // up to 3 short bullets, each true of THIS session
 }
 
 // ─── Debrief contract (LLM I/O) ─────────────────────────────
