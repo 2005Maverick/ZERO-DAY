@@ -68,10 +68,10 @@ export function PortfolioHeader({ elapsedSeconds, portfolioValue, pnlRupees, pnl
             color: pnlColor,
             lineHeight: 1,
           }}>
-            {isPositive ? '+' : ''}₹{Math.abs(pnlRupees).toLocaleString('en-IN')}
+            {isPositive ? '+' : '−'}₹{Math.round(Math.abs(pnlRupees)).toLocaleString('en-IN')}
           </div>
           <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '13px', color: pnlColor, opacity: 0.8 }}>
-            {isPositive ? '▲' : '▼'} {Math.abs(pnlPct).toFixed(2)}% · ₹{portfolioValue.toLocaleString('en-IN')}
+            {isPositive ? '▲' : '▼'} {Math.abs(pnlPct).toFixed(2)}% · ₹{Math.round(portfolioValue).toLocaleString('en-IN')}
           </div>
         </div>
 
@@ -80,7 +80,7 @@ export function PortfolioHeader({ elapsedSeconds, portfolioValue, pnlRupees, pnl
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontFamily: 'var(--font-inter)', fontSize: '11px', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Cash</div>
             <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '14px', color: '#94a3b8' }}>
-              ₹{cashRemaining.toLocaleString('en-IN')}
+              ₹{Math.round(cashRemaining).toLocaleString('en-IN')}
             </div>
           </div>
 

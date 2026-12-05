@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 interface Props {
@@ -18,15 +18,18 @@ export function CinematicIntro({ date, cinematicCopy, onComplete }: Props) {
     return () => clearTimeout(skipTimer)
   }, [])
 
+  // onComplete used to be called inside the state updater (i.e. during render:
+  // React's "Cannot update a component while rendering a different component").
+  const done = useRef(onComplete)
+  useEffect(() => { done.current = onComplete }, [onComplete])
   useEffect(() => {
-    const id = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) { clearInterval(id); onComplete(); return 0 }
-        return prev - 1
-      })
-    }, 1000)
+    const id = setInterval(() => setCountdown(prev => Math.max(0, prev - 1)), 1000)
     return () => clearInterval(id)
-  }, [onComplete])
+  }, [])
+  const fired = useRef(false)
+  useEffect(() => {
+    if (countdown === 0 && !fired.current) { fired.current = true; done.current() }
+  }, [countdown])
 
   return (
     <div style={{
@@ -157,7 +160,7 @@ export function CinematicIntro({ date, cinematicCopy, onComplete }: Props) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onComplete}
+            onClick={() => { fired.current = true; onComplete() }}
             style={{
               position: 'absolute', bottom: '32px', right: '32px',
               background: 'transparent',

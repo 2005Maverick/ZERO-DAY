@@ -4,14 +4,33 @@ import { useEffect, useRef, useState } from 'react'
 import { MessageCircle, X, Send, Sparkles, RotateCcw, AlertCircle } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import { ALL_ILLUSTRATION_SLUGS, InlineIllustration } from './illustrations'
+import { readHistory } from '@/lib/player/history'
 
 interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   ts: number
+  /** which ORUS specialist answered (ADR-017 supervisor) */
+  routedTo?: string
 }
 
 const STORAGE_KEY = 'zdm-help-chat'
+const CONVERSATION_KEY = 'zdm-orus-conversation'
+
+/** The supervisor keeps memory per conversation id; a reset starts a new one. */
+function conversationId(reset = false): string {
+  const fresh = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+  if (typeof window === 'undefined') return fresh()
+  try {
+    const existing = localStorage.getItem(CONVERSATION_KEY)
+    if (existing && !reset) return existing
+    const id = fresh()
+    localStorage.setItem(CONVERSATION_KEY, id)
+    return id
+  } catch {
+    return fresh()
+  }
+}
 
 const INITIAL_GREETING: ChatMessage = {
   role: 'assistant',
@@ -63,21 +82,30 @@ export function HelpChatWidget() {
     setError(null)
 
     try {
-      const res = await fetch('/api/chat', {
+      // ADR-017: the ORUS supervisor routes the message to a specialist and keeps the conversation's memory.
+      const history = readHistory()
+      const last = history.at(-1)
+      const res = await fetch('/api/orus', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: [...messages, userMsg]
-            .filter(m => m.role === 'user' || m !== INITIAL_GREETING)
-            .map(m => ({ role: m.role, content: m.content })),
-          availableImages: ALL_ILLUSTRATION_SLUGS,
+          kind: 'message',
+          conversationId: conversationId(),
+          message: userMsg.content,
+          surface: 'help',
+          // Seeds the server's memory if this server instance has none for the conversation.
+          history: messages.filter(m => m.content !== INITIAL_GREETING.content).slice(-12).map(m => ({ role: m.role, content: m.content.slice(0, 4000) })),
+          context: {
+            availableImages: ALL_ILLUSTRATION_SLUGS,
+            ...(last ? { lastSession: { scenarioId: last.scenarioId, returnPct: last.returnPct, flags: last.flags, endedAt: last.endedAt }, sessionsPlayed: history.length } : {}),
+          },
         }),
       })
       if (res.status === 401) throw new Error('Sign in to chat with ORUS.')
       if (res.status === 429) throw new Error(((await res.json().catch(() => ({}))) as { reply?: string }).reply ?? "You've used ORUS a lot in the last hour. Try again a little later.")
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json() as { reply: string }
-      setMessages(prev => [...prev, { role: 'assistant', content: data.reply, ts: Date.now() }])
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`)
+      const data = await res.json() as { reply: string; routedTo?: string }
+      setMessages(prev => [...prev, { role: 'assistant', content: data.reply, ts: Date.now(), routedTo: data.routedTo }])
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Unknown error'
       setError(msg.startsWith('Sign in') || msg.startsWith("You've used") ? msg : `Couldn't reach the assistant. ${msg}`)
@@ -87,6 +115,7 @@ export function HelpChatWidget() {
   }
 
   function reset() {
+    conversationId(true)
     setMessages([INITIAL_GREETING])
     setError(null)
   }
@@ -98,10 +127,12 @@ export function HelpChatWidget() {
         <button
           onClick={() => setOpen(true)}
           aria-label="Open help chat"
+          title="Help (ORUS)"
           style={{
-            position: 'fixed', bottom: '24px', right: '24px', zIndex: 95,
-            display: 'flex', alignItems: 'center', gap: '8px',
-            padding: '12px 16px',
+            // A compact round button (was a wide pill that covered page buttons, e.g. a drill's "See Final").
+            position: 'fixed', bottom: '18px', right: '18px', zIndex: 95,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            width: '44px', height: '44px', padding: 0,
             background: 'linear-gradient(135deg, #D4A04D, #8B6520)',
             border: 'none', borderRadius: '999px',
             color: '#000',
@@ -115,7 +146,7 @@ export function HelpChatWidget() {
           onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)' }}
           onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)' }}
         >
-          <MessageCircle size={14}/> Help me
+          <MessageCircle size={18}/>
         </button>
       )}
 
@@ -306,6 +337,11 @@ function Bubble({ msg }: { msg: ChatMessage }) {
         borderTopLeftRadius: isUser ? '10px' : '3px',
       }}>
         <RenderMessage content={msg.content}/>
+        {!isUser && msg.routedTo && (
+          <div style={{ marginTop: '6px', fontFamily: 'var(--font-jetbrains), monospace', fontSize: '9px', color: '#606060', letterSpacing: '0.08em' }}>
+            ORUS · {msg.routedTo}
+          </div>
+        )}
       </div>
     </div>
   )

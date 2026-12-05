@@ -1,0 +1,713 @@
+{
+  "generatedAt": "2026-12-04T17:49:55.724Z",
+  "seconds": 80,
+  "reps": 20,
+  "twoArm": {
+    "config": {
+      "perArm": 12,
+      "sessionsEach": 4,
+      "arms": [
+        "coached",
+        "control"
+      ],
+      "coachEffect": 0.35,
+      "pauseShare": 0.4,
+      "practiceRate": 0.05,
+      "scenarios": [
+        "COV-20",
+        "TAX-19",
+        "ELEC-24",
+        "GME-21"
+      ],
+      "seed": 20261204
+    },
+    "comparisons": [
+      {
+        "coached": {
+          "n": 12,
+          "medianSlope": -0.5214999999999999
+        },
+        "other": {
+          "arm": "control",
+          "n": 12,
+          "medianSlope": 0.006000000000000005
+        },
+        "test": {
+          "u": 30,
+          "n1": 12,
+          "n2": 12,
+          "pLess": 0.007246253544544028,
+          "method": "exact",
+          "rankBiserial": -0.5833333333333333
+        },
+        "verdict": "Coached participants' mistake rates fell faster than the control arm's (one-sided Mann–Whitney p = 0.007, rank-biserial r = -0.58)."
+      }
+    ]
+  },
+  "threeArm": {
+    "comparisons": [
+      {
+        "coached": {
+          "n": 12,
+          "medianSlope": -0.33
+        },
+        "other": {
+          "arm": "control",
+          "n": 12,
+          "medianSlope": 0.07050000000000012
+        },
+        "test": {
+          "u": 43,
+          "n1": 12,
+          "n2": 12,
+          "pLess": 0.05026522138515677,
+          "method": "exact",
+          "rankBiserial": -0.4027777777777778
+        },
+        "verdict": "No significant difference from the control arm at α = 0.05 (one-sided p = 0.050, r = -0.40)."
+      },
+      {
+        "coached": {
+          "n": 12,
+          "medianSlope": -0.33
+        },
+        "other": {
+          "arm": "pause_only",
+          "n": 12,
+          "medianSlope": -0.305
+        },
+        "test": {
+          "u": 73,
+          "n1": 12,
+          "n2": 12,
+          "pLess": 0.5345138260711153,
+          "method": "normal",
+          "rankBiserial": 0.01388888888888884
+        },
+        "verdict": "No significant difference from the pause_only arm at α = 0.05 (one-sided p = 0.535, r = 0.01)."
+      }
+    ]
+  },
+  "power": [
+    {
+      "effect": 0.35,
+      "byN": [
+        {
+          "perArm": 5,
+          "power": 0.15
+        },
+        {
+          "perArm": 10,
+          "power": 0.25
+        },
+        {
+          "perArm": 20,
+          "power": 0.45
+        },
+        {
+          "perArm": 35,
+          "power": 0.7
+        }
+      ]
+    },
+    {
+      "effect": 0.15,
+      "byN": [
+        {
+          "perArm": 5,
+          "power": 0
+        },
+        {
+          "perArm": 10,
+          "power": 0
+        },
+        {
+          "perArm": 20,
+          "power": 0
+        },
+        {
+          "perArm": 35,
+          "power": 0.1
+        }
+      ]
+    }
+  ],
+  "twoArmRows": [
+    {
+      "userId": "sim-coached-000",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 6.19
+    },
+    {
+      "userId": "sim-coached-000",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 4.29
+    },
+    {
+      "userId": "sim-coached-000",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5.19
+    },
+    {
+      "userId": "sim-coached-000",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 1.43
+    },
+    {
+      "userId": "sim-coached-001",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 2.76
+    },
+    {
+      "userId": "sim-coached-001",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 4
+    },
+    {
+      "userId": "sim-coached-001",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 4.23
+    },
+    {
+      "userId": "sim-coached-001",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 3.53
+    },
+    {
+      "userId": "sim-coached-002",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 6
+    },
+    {
+      "userId": "sim-coached-002",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 5.71
+    },
+    {
+      "userId": "sim-coached-002",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 4
+    },
+    {
+      "userId": "sim-coached-002",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 2.73
+    },
+    {
+      "userId": "sim-coached-003",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 7.5
+    },
+    {
+      "userId": "sim-coached-003",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 5.71
+    },
+    {
+      "userId": "sim-coached-003",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 3.08
+    },
+    {
+      "userId": "sim-coached-003",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 2.73
+    },
+    {
+      "userId": "sim-coached-004",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 4.33
+    },
+    {
+      "userId": "sim-coached-004",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 8
+    },
+    {
+      "userId": "sim-coached-004",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 3.64
+    },
+    {
+      "userId": "sim-coached-004",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 6
+    },
+    {
+      "userId": "sim-coached-005",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 7.27
+    },
+    {
+      "userId": "sim-coached-005",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 6
+    },
+    {
+      "userId": "sim-coached-005",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5.38
+    },
+    {
+      "userId": "sim-coached-005",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-coached-006",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 4.17
+    },
+    {
+      "userId": "sim-coached-006",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-coached-006",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 6.25
+    },
+    {
+      "userId": "sim-coached-006",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-coached-007",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-coached-007",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 3.75
+    },
+    {
+      "userId": "sim-coached-007",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 3.33
+    },
+    {
+      "userId": "sim-coached-007",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 3.33
+    },
+    {
+      "userId": "sim-coached-008",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 5.33
+    },
+    {
+      "userId": "sim-coached-008",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 3.64
+    },
+    {
+      "userId": "sim-coached-008",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5.79
+    },
+    {
+      "userId": "sim-coached-008",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 3
+    },
+    {
+      "userId": "sim-coached-009",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 6
+    },
+    {
+      "userId": "sim-coached-009",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 5.56
+    },
+    {
+      "userId": "sim-coached-009",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 6.67
+    },
+    {
+      "userId": "sim-coached-009",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-coached-010",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 4.38
+    },
+    {
+      "userId": "sim-coached-010",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 6.67
+    },
+    {
+      "userId": "sim-coached-010",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 1.67
+    },
+    {
+      "userId": "sim-coached-010",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 2.5
+    },
+    {
+      "userId": "sim-coached-011",
+      "condition": "coached",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 6.43
+    },
+    {
+      "userId": "sim-coached-011",
+      "condition": "coached",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 5.71
+    },
+    {
+      "userId": "sim-coached-011",
+      "condition": "coached",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-coached-011",
+      "condition": "coached",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-control-000",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 7.78
+    },
+    {
+      "userId": "sim-control-000",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 3.53
+    },
+    {
+      "userId": "sim-control-000",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 8.89
+    },
+    {
+      "userId": "sim-control-000",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 7.78
+    },
+    {
+      "userId": "sim-control-001",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 4.12
+    },
+    {
+      "userId": "sim-control-001",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 7.14
+    },
+    {
+      "userId": "sim-control-001",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5.33
+    },
+    {
+      "userId": "sim-control-001",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 6.67
+    },
+    {
+      "userId": "sim-control-002",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 5.88
+    },
+    {
+      "userId": "sim-control-002",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 5.63
+    },
+    {
+      "userId": "sim-control-002",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-control-002",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 5.45
+    },
+    {
+      "userId": "sim-control-003",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 6.67
+    },
+    {
+      "userId": "sim-control-003",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 5.83
+    },
+    {
+      "userId": "sim-control-003",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-control-003",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 7.27
+    },
+    {
+      "userId": "sim-control-004",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 6.9
+    },
+    {
+      "userId": "sim-control-004",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 3.46
+    },
+    {
+      "userId": "sim-control-004",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 4.76
+    },
+    {
+      "userId": "sim-control-004",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-control-005",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 4.44
+    },
+    {
+      "userId": "sim-control-005",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 5.79
+    },
+    {
+      "userId": "sim-control-005",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 7
+    },
+    {
+      "userId": "sim-control-005",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 7.14
+    },
+    {
+      "userId": "sim-control-006",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 6
+    },
+    {
+      "userId": "sim-control-006",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 4.35
+    },
+    {
+      "userId": "sim-control-006",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 6.43
+    },
+    {
+      "userId": "sim-control-006",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 7.5
+    },
+    {
+      "userId": "sim-control-007",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 6.25
+    },
+    {
+      "userId": "sim-control-007",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 3.48
+    },
+    {
+      "userId": "sim-control-007",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-control-007",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-control-008",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 7.14
+    },
+    {
+      "userId": "sim-control-008",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 3.2
+    },
+    {
+      "userId": "sim-control-008",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5.45
+    },
+    {
+      "userId": "sim-control-008",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 5.33
+    },
+    {
+      "userId": "sim-control-009",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 3.85
+    },
+    {
+      "userId": "sim-control-009",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 6
+    },
+    {
+      "userId": "sim-control-009",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 6
+    },
+    {
+      "userId": "sim-control-009",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-control-010",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 6.67
+    },
+    {
+      "userId": "sim-control-010",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 3.85
+    },
+    {
+      "userId": "sim-control-010",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 4.71
+    },
+    {
+      "userId": "sim-control-010",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 3.64
+    },
+    {
+      "userId": "sim-control-011",
+      "condition": "control",
+      "endedAt": "2026-12-01T12:00:00Z",
+      "flaggedPer10": 5
+    },
+    {
+      "userId": "sim-control-011",
+      "condition": "control",
+      "endedAt": "2026-12-02T12:00:00Z",
+      "flaggedPer10": 4.67
+    },
+    {
+      "userId": "sim-control-011",
+      "condition": "control",
+      "endedAt": "2026-12-03T12:00:00Z",
+      "flaggedPer10": 5.5
+    },
+    {
+      "userId": "sim-control-011",
+      "condition": "control",
+      "endedAt": "2026-12-04T12:00:00Z",
+      "flaggedPer10": 4.44
+    }
+  ]
+}

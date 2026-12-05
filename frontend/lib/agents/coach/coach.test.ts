@@ -40,6 +40,10 @@ describe('checkCoach (content rules, enforced)', () => {
   it('rejects a number it was not given (a market fact the inputs lack)', () => {
     expect(checkCoach(fb('TCS later recovered to 2150, so you were lucky this time. Wait after a loss.'), [], input())).toMatch(/not in the facts you were given: 2150/)
   })
+  it('2026-12-05: rejects a comparison with the wrong direction (both numbers real); a right one passes', () => {
+    expect(checkCoach(fb('TCS at 2078.18 was above its loss of 39.48 and the buy of 29095 is below 2078.18. Wait after a loss.'), [], input())).toMatch(/wrong direction: "29095 is below 2078.18"/)
+    expect(checkCoach(fb('The loss of 39.48 is below 2078.18, the TCS price. Wait after a loss.'), [], input())).toBeNull()
+  })
   it('without research, numbers that only research had are rejected', () => {
     expect(checkCoach(fb('You bought while TCS was down 3.63% on the day. Pause after a loss.'), [], input(null))).toMatch(/3\.63/)
   })

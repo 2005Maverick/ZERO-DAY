@@ -30,7 +30,7 @@ import { pct, r2, type Rule } from './context'
  *   dayDropPct (how far below the previous close, in %), fallPct (the fall over the
  *   lookback, in %), lookbackMinutes, avgPrice, price.
  */
-export const panicSell: Rule = ({ order, before, now, price, prevClose }) => {
+export const panicSell: Rule = ({ order, before, now, price, prevClose, scenario }) => {
   if (order.side !== 'SELL') return null
   const pos = before.positions[order.symbol]
   if (!pos || pos.qty <= 0) return null
@@ -39,7 +39,9 @@ export const panicSell: Rule = ({ order, before, now, price, prevClose }) => {
   const then = Math.max(0, now - T.panicLookbackMin)
   const pThen = price(order.symbol, then)
   const losing = p <= pos.avgPrice * (1 - T.underwaterPct)
-  const red = p <= close * (1 - T.panicDayDropPct)
+  const vol = scenario?.baselineVol?.[order.symbol] ?? 0
+  const redThreshold = Math.max(T.panicDayDropPct, T.panicVolMultiple * vol)
+  const red = p <= close * (1 - redThreshold)
   const falling = p < pThen
   if (!losing || !red || !falling) return null
   const lossPct = pct(1 - p / pos.avgPrice)
@@ -48,7 +50,7 @@ export const panicSell: Rule = ({ order, before, now, price, prevClose }) => {
   const lookback = now - then
   return {
     kind: 'panic_sell', simMinute: now, symbol: order.symbol,
-    facts: { lossPct, dayDropPct, fallPct, lookbackMinutes: lookback, avgPrice: r2(pos.avgPrice), price: r2(p) },
+    facts: { lossPct, dayDropPct, fallPct, lookbackMinutes: lookback, avgPrice: r2(pos.avgPrice), price: r2(p), redThresholdPct: pct(redThreshold), normalDailyMovePct: pct(vol) },
     summary: `Sold ${order.symbol} at ${r2(p)}, ${lossPct}% below the average cost of ${r2(pos.avgPrice)}, while it was ${dayDropPct}% below the previous close and had fallen ${fallPct}% in the last ${lookback} minute${lookback === 1 ? '' : 's'}.`,
   }
 }

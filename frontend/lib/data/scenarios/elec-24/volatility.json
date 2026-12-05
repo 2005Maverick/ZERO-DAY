@@ -1,0 +1,57 @@
+{
+  "scenarioId": "ELEC-24",
+  "date": "2024-06-04",
+  "fetchedAt": "2026-12-04T17:05:07.406Z",
+  "method": "sample standard deviation of 20 daily close-to-close log returns ending the trading day before 2024-06-04",
+  "source": "Yahoo Finance chart API (daily closes)",
+  "stocks": {
+    "ADANIENT": {
+      "ticker": "ADANIENT.NS",
+      "dailyVol": 0.0334,
+      "days": 20,
+      "from": "2024-05-03",
+      "to": "2024-06-03",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/ADANIENT.NS?period1=1712275200&period2=1717459200&interval=1d"
+    },
+    "SBIN": {
+      "ticker": "SBIN.NS",
+      "dailyVol": 0.02253,
+      "days": 20,
+      "from": "2024-05-03",
+      "to": "2024-06-03",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/SBIN.NS?period1=1712275200&period2=1717459200&interval=1d"
+    },
+    "ONGC": {
+      "ticker": "ONGC.NS",
+      "dailyVol": 0.0242,
+      "days": 20,
+      "from": "2024-05-03",
+      "to": "2024-06-03",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/ONGC.NS?period1=1712275200&period2=1717459200&interval=1d"
+    },
+    "LT": {
+      "ticker": "LT.NS",
+      "dailyVol": 0.02304,
+      "days": 20,
+      "from": "2024-05-03",
+      "to": "2024-06-03",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/LT.NS?period1=1712275200&period2=1717459200&interval=1d"
+    },
+    "HINDUNILVR": {
+      "ticker": "HINDUNILVR.NS",
+      "dailyVol": 0.01615,
+      "days": 20,
+      "from": "2024-05-03",
+      "to": "2024-06-03",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/HINDUNILVR.NS?period1=1712275200&period2=1717459200&interval=1d"
+    },
+    "NESTLEIND": {
+      "ticker": "NESTLEIND.NS",
+      "dailyVol": 0.01141,
+      "days": 20,
+      "from": "2024-05-03",
+      "to": "2024-06-03",
+      "source": "https://query1.finance.yahoo.com/v8/finance/chart/NESTLEIND.NS?period1=1712275200&period2=1717459200&interval=1d"
+    }
+  }
+}

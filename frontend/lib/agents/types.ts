@@ -43,6 +43,8 @@ export interface ScenarioDataset {
   indices?: Record<string, { minute: number; value: number; pctChange: number }[]>
   /** Trading hours and currency (M4). Absent = NSE, as for COV-20. */
   market?: MarketSpec
+  /** Each stock's normal daily volatility before the day (σ of daily log returns; ADR-014). */
+  baselineVol?: Record<string, number>
 }
 
 export interface ToolContext {
@@ -94,7 +96,7 @@ export interface RawToolCall {
 // ─── Agents ─────────────────────────────────────────────────
 
 /** Runtime list (the database CHECK constraints are tested against it). */
-export const AGENT_NAMES = ['monitor', 'research', 'coach'] as const
+export const AGENT_NAMES = ['monitor', 'research', 'coach', 'bull', 'bear', 'judge'] as const   // bull/bear/judge: the debate (ADR-017)
 export type AgentName = (typeof AGENT_NAMES)[number]
 
 export interface AgentLimits {
@@ -139,6 +141,13 @@ export interface AgentSpec<In, Out> {
    * maxTokens, so 'low' keeps a short structured answer from being starved (2.7 eval, 2026-10-03).
    */
   reasoningEffort?: 'low' | 'medium' | 'high'
+  /**
+   * single-shot only: after the provider fails strict decoding (json_validate_failed), the next
+   * attempts use plain JSON mode with the schema written into the prompt, still validated by Zod
+   * and the check. Live 2026-12-04: gpt-oss strict mode failed intermittently on debate prompts
+   * that succeed when re-asked (ADR-017).
+   */
+  jsonObjectFallback?: boolean
 }
 
 // ─── Runs and steps (the audit trail, 3.6) ──────────────────

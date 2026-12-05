@@ -50,8 +50,11 @@ export function TracerProvider({ children }: { children: ReactNode }) {
   const startedAtRef = useRef(Date.now())
   const [events, setEvents] = useState<TraceEvent[]>([])
 
-  // Persist to localStorage on every event push
+  // Persist to localStorage on every event push. An EMPTY fresh session is never
+  // written: it used to overwrite the previous session's trace on every page load,
+  // so the debrief said "No session data found" after any reload (2026-12-05).
   useEffect(() => {
+    if (events.length === 0) return
     persist({ sessionId, startedAt: startedAtRef.current, events })
   }, [events, sessionId])
 
@@ -87,7 +90,30 @@ export function useTracer(): TracerContextValue {
   return ctx
 }
 
-// Standalone reader (works even without provider — used by debrief page on mount)
-export function readTrace(): TraceState | null {
-  return readPersisted()
+const scenarioKey = (scenarioId: string) => `${STORAGE_KEY}:${scenarioId}`
+
+/** Keeps a copy of the current trace for one scenario (called when its live session ends),
+ *  so later activity (another session, an Academy drill) can't replace that day's debrief. */
+export function saveTraceFor(scenarioId: string): void {
+  if (typeof window === 'undefined') return
+  const current = readPersisted()
+  if (!current || current.events.length === 0) return
+  try { localStorage.setItem(scenarioKey(scenarioId), JSON.stringify(current)) } catch { /* storage full: debrief falls back to the shared trace */ }
+}
+
+// Standalone reader (works even without provider — used by debrief page on mount).
+// With a scenario id: that day's saved trace first, else the latest shared one.
+export function readTrace(scenarioId?: string): TraceState | null {
+  if (scenarioId && typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(scenarioKey(scenarioId))
+      const parsed = raw ? (JSON.parse(raw) as TraceState) : null
+      if (parsed?.sessionId && Array.isArray(parsed.events) && parsed.events.length) return parsed
+    } catch { /* fall through */ }
+  }
+  // The shared trace belongs to the most recent live session; use it only if that was this
+  // scenario (older traces without the tag are accepted, as before).
+  const shared = readPersisted()
+  const tagged = shared?.events.find(e => e.kind === 'session_start')?.data?.scenarioId
+  return scenarioId && typeof tagged === 'string' && tagged !== scenarioId ? null : shared
 }

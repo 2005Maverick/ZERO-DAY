@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
 
 import { LEDGER_CASES, getCase } from '@/lib/data/ledger-cases'
+import { useProgress } from '@/lib/progress/use-progress'
+import { SCENARIOS } from '@/lib/engine/scenarios'
 import { useUser } from '@/lib/contexts/user-context'
 
 import { LedgerHud } from '@/components/ledger/ledger-hud'
@@ -72,6 +74,14 @@ function LedgerInner() {
   }, [currentCase.volume])
   const shelfLabel = VOLUME_LABEL[currentCase.volume] ?? 'Left Sidebar'
 
+  // A case counts as read after 4 seconds on its spread (not for locked or unbuilt cases).
+  const { markCaseRead } = useProgress()
+  useEffect(() => {
+    if (currentCase.status === 'locked' || currentCase.status === 'coming-soon') return
+    const t = setTimeout(() => markCaseRead(currentCase.id), 4000)
+    return () => clearTimeout(t)
+  }, [currentCase.id, currentCase.status, markCaseRead])
+
   const goToCase = (n: number) => {
     const clamped = Math.max(1, Math.min(LEDGER_CASES.length, n))
     router.push(`/ledger?case=${clamped}`, { scroll: false })
@@ -84,7 +94,8 @@ function LedgerInner() {
   const finishBriefing = (): void => {
     const sim = briefingFor
     setBriefingFor(null)
-    if (sim) router.push(`/sim/${sim.id}/prep`)
+    if (!sim?.scenarioId) return
+    router.push(SCENARIOS[sim.scenarioId]?.hasPrepRoom ? `/sim/${sim.scenarioId}/prep` : `/sim/${sim.scenarioId}/live`)
   }
 
   const renderCurrentCase = (c: Case) => {

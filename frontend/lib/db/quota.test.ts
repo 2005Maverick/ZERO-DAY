@@ -3,7 +3,7 @@ import { createTestDb, USER_A as A, USER_B as B } from '@/test/pglite'
 
 // 8.4: consume_quota() is the server-side rate limit (migration 20261003090000).
 let t: Awaited<ReturnType<typeof createTestDb>>
-beforeAll(async () => { t = await createTestDb() })
+beforeAll(async () => { t = await createTestDb() }, 30_000)   // same as the other PGlite suites: setup is slow under a full parallel run
 
 const consume = (bucket: string, max: number, windowS = 3600) =>
   t.rows('select public.consume_quota($1, $2, $3) as ok', [bucket, max, windowS]).then(r => (r[0] as { ok: boolean }).ok)

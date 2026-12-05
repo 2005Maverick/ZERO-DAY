@@ -19,6 +19,8 @@ export const ELEC24_MANIFEST: ScenarioManifest = {
   label: 'Election-results day: 4 June 2024, NSE (India)',
   market: NSE,
   difficulty: 4,
+  category: 'Political',
+  tags: ['india', 'election', 'crash', 'nse'],
   objective: 'A crowded bet unwinds as votes are counted. Can you tell a panic from a plan?',
   briefing: 'Exit polls on Saturday predicted a large win for the ruling alliance, and yesterday the Nifty jumped to a record high. Vote counting begins at 8:00 this morning. Government-owned and infrastructure stocks led the run-up.',
   stocks: [

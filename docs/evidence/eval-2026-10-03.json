@@ -158,7 +158,7 @@
           },
           "research": {
             "status": "error",
-            "error": "rate_limited: All 1 Groq keys returned 429: Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_01krh23ftpf9db3f56cdmnxkhs` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Used 5699, Requested 2897. Please try again in 13.68s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/sett; retry after 14000 ms",
+            "error": "rate_limited: All 1 Groq keys returned 429: Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_[redacted]` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Used 5699, Requested 2897. Please try again in 13.68s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/sett; retry after 14000 ms",
             "tokens": 6635,
             "latencyMs": 2439
           }
@@ -539,7 +539,7 @@
           },
           "research": {
             "status": "error",
-            "error": "rate_limited: All 1 Groq keys returned 429: Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_01krh23ftpf9db3f56cdmnxkhs` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Used 5667, Requested 2738. Please try again in 12.042857142s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.c; retry after 13000 ms",
+            "error": "rate_limited: All 1 Groq keys returned 429: Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_[redacted]` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Used 5667, Requested 2738. Please try again in 12.042857142s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.c; retry after 13000 ms",
             "tokens": 5963,
             "latencyMs": 1382
           }
@@ -920,7 +920,7 @@
           },
           "research": {
             "status": "error",
-            "error": "rate_limited: All 1 Groq keys returned 429: Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_01krh23ftpf9db3f56cdmnxkhs` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Used 5682, Requested 2880. Please try again in 13.388571428s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.c; retry after 14000 ms",
+            "error": "rate_limited: All 1 Groq keys returned 429: Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_[redacted]` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Used 5682, Requested 2880. Please try again in 13.388571428s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.c; retry after 14000 ms",
             "tokens": 6581,
             "latencyMs": 2237
           }

@@ -1,5 +1,7 @@
 'use client'
 
+import ReactMarkdown from 'react-markdown'
+
 import type { ProfileCase } from '@/types/ledger'
 import { WaxSealButton } from '../wax-seal-button'
 
@@ -100,15 +102,20 @@ export function ProfileCaseRenderer({ ledgerCase, onRead }: Props) {
           The Story
         </h2>
 
-        <p style={{
-          fontFamily: 'Garamond, serif',
-          fontSize: '13px',
-          color: '#3a2818',
-          lineHeight: 1.6,
-          margin: '0 0 24px',
-        }}>
-          {ledgerCase.bodyMd || 'Full biography will be archived here. The trader\'s defining trade, philosophy, and three lessons every operator must absorb.'}
-        </p>
+        <div data-testid="profile-body" style={{ fontFamily: 'Garamond, serif', fontSize: '13px', color: '#3a2818', lineHeight: 1.6, margin: '0 0 16px', maxHeight: '300px', overflowY: 'auto', paddingRight: '6px' }}>
+          {ledgerCase.bodyMd ? <ReactMarkdown>{ledgerCase.bodyMd}</ReactMarkdown> : <p>This biography has not been written yet.</p>}
+          {ledgerCase.threeLessons && (
+            <>
+              <div style={{ fontFamily: 'var(--font-geist-sans), sans-serif', fontSize: '10px', letterSpacing: '0.24em', color: '#8B0000', fontWeight: 700, textTransform: 'uppercase', margin: '12px 0 6px' }}>Three lessons</div>
+              <ol style={{ paddingLeft: '18px', margin: 0 }}>{ledgerCase.threeLessons.map((l, i) => <li key={i} style={{ marginBottom: '4px' }}>{l}</li>)}</ol>
+            </>
+          )}
+          {ledgerCase.quoteSource && (
+            <p style={{ fontSize: '11.5px', fontStyle: 'italic', color: '#604838', marginTop: '12px' }}>
+              Quote: {ledgerCase.quoteSource}{ledgerCase.quoteConfidence === 'widely-attributed' ? ' (attribution not verified)' : ''}.
+            </p>
+          )}
+        </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <WaxSealButton label="Read Biography →" onClick={onRead} variant="secondary" />

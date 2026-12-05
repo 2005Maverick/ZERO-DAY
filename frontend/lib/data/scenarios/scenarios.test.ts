@@ -1,28 +1,36 @@
 import { describe, it, expect } from 'vitest'
 import type { LiveSessionState } from '@/types/live'
-import { SCENARIOS } from '@/lib/engine/scenarios'
+import { MANIFEST_SCENARIOS, SCENARIOS } from '@/lib/engine/scenarios'
+import { SCENARIO_CATEGORIES } from './manifest'
 import { reducer, initialState, symbolsOf, sessionMinutesOf, type Action } from '@/lib/engine/live-reducer'
 import { emptyJournal, withJournal } from '@/lib/session/journal'
 import { replay } from '@/lib/session/replay'
 import { engineFor, monitorSession } from '@/lib/monitor/monitor'
 import { scorecard } from '@/lib/scoring/scorecard'
 import { mulberry32 } from './reconstruct'
-import { TAX19_MANIFEST } from './tax-19/manifest'
-import { ELEC24_MANIFEST } from './elec-24/manifest'
-import { GME21_MANIFEST } from './gme-21/manifest'
-import { buildScenario, type DailyFile } from './manifest'
-import tax19Daily from './tax-19/daily.json'
-import elec24Daily from './elec-24/daily.json'
-import gme21Daily from './gme-21/daily.json'
+import { buildScenario } from './manifest'
 
 // 4.3/4.6: per-scenario QA. The reconstruction must reproduce every REAL daily
 // number exactly, stay inside the day's range, and replay deterministically.
+// Runs on EVERY registered manifest scenario (MANIFEST_SCENARIOS), so a scenario the
+// factory registers (ADR-016) is covered without editing this file.
 
-const BUILT = [
-  { m: TAX19_MANIFEST, d: tax19Daily as DailyFile },
-  { m: ELEC24_MANIFEST, d: elec24Daily as DailyFile },
-  { m: GME21_MANIFEST, d: gme21Daily as DailyFile },
-]
+const BUILT = MANIFEST_SCENARIOS.map(x => ({ m: x.manifest, d: x.daily }))
+
+describe('the registry', () => {
+  it('has the hand-built scenario plus every manifest scenario', () => {
+    expect(Object.keys(SCENARIOS).sort()).toEqual(['COV-20', ...BUILT.map(b => b.m.id)].sort())
+  })
+  it.each(Object.keys(SCENARIOS))('%s: has a library category and search tags', id => {
+    expect(SCENARIO_CATEGORIES).toContain(SCENARIOS[id].category)
+    expect(SCENARIOS[id].tags.length).toBeGreaterThan(0)
+    for (const t of SCENARIOS[id].tags) expect(t).toBe(t.toLowerCase())
+  })
+  it.each(BUILT.map(b => [b.m.id, b] as const))('%s: has a baseline volatility for every stock', (id) => {
+    const baseline = SCENARIOS[id].dataset.baselineVol ?? {}
+    for (const s of BUILT.find(b => b.m.id === id)!.m.stocks) expect(baseline[s.symbol]).toBeGreaterThan(0)
+  })
+})
 
 describe.each(BUILT)('$m.id: reconstruction keeps the real daily bars', ({ m, d }) => {
   const { dataset } = buildScenario(m, d)
@@ -67,7 +75,8 @@ describe.each(BUILT)('$m.id: reconstruction keeps the real daily bars', ({ m, d 
     }
     const mkt = ret(dataset.indices![m.indices[0].name].map(p => p.value))
     const positive = m.stocks.filter(s => corr(ret(dataset.timeline[s.symbol].bars.map(b => b.close)), mkt) > 0).length
-    expect(positive).toBeGreaterThanOrEqual(4)
+    // 4 of 6 before the factory; scenarios may now have 4–6 stocks, so two thirds.
+    expect(positive).toBeGreaterThanOrEqual(Math.ceil(m.stocks.length * 2 / 3))
   })
 
   it('news and hints are well-formed', () => {
@@ -106,7 +115,7 @@ function randomSession(scenarioId: string, seed: number) {
   return j
 }
 
-describe.each(['TAX-19', 'ELEC-24', 'GME-21'])('%s: engine QA replay', id => {
+describe.each(BUILT.map(b => b.m.id))('%s: engine QA replay', id => {
   it('a full session reaches the scenario\'s own closing bell', () => {
     const j = randomSession(id, 7)
     if (j.live.status !== 'CLOSED') return   // a session left paused can't reach the bell; covered by other seeds

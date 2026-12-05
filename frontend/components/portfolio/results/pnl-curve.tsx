@@ -164,7 +164,7 @@ export function PnlCurve({ userHistory, doNothingHistory, perfectHistory, starti
             ].map(r => (
               <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '11px', fontFamily: 'JetBrains Mono, monospace', color: r.color, lineHeight: 1.6 }}>
                 <span>{r.label}</span>
-                <span>₹{r.value.toLocaleString('en-IN')}</span>
+                <span>₹{Math.round(r.value).toLocaleString('en-IN')}</span>
               </div>
             ))}
           </div>

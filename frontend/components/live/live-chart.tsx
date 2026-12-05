@@ -109,7 +109,7 @@ export function LiveChart() {
           display: 'flex', alignItems: 'center', gap: '5px',
         }}>
           <span style={{ width: '6px', height: '6px', background: BULL, borderRadius: '50%' }}/>
-          LIVE · 5×
+          {state.status === 'HALTED' ? 'HALTED' : state.status === 'PAUSED' ? 'PAUSED' : state.status === 'CLOSED' ? 'CLOSED' : 'LIVE'} · {state.speed}×
         </span>
       </div>
 

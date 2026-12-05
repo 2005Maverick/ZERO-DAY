@@ -4,12 +4,16 @@ import { useState, useEffect } from 'react'
 import { ShoppingCart, BookText, GraduationCap } from 'lucide-react'
 import { useLiveSession } from '@/lib/contexts/live-session-context'
 import type { OrderType, OrderSide } from '@/types/live'
+import { reservedCash, pendingSellQty, isSymbolHalted, STARTING_CASH } from '@/lib/engine/live-reducer'
+import { clockAt } from '@/lib/engine/markets'
 
 type Tab = 'ticket' | 'journal' | 'lessons'
 
+// The coach buttons say "Place my order" / "Place order anyway": the callback passed
+// to onShow…Coach places it (it used to only close the explainer). 2026-12-04, Claude.
 export function BottomDock({ onShowOrderCoach, onShowSizingCoach }: {
-  onShowOrderCoach: () => void
-  onShowSizingCoach: () => void
+  onShowOrderCoach: (place: () => void) => void
+  onShowSizingCoach: (place: () => void) => void
 }) {
   const [tab, setTab] = useState<Tab>('ticket')
 
@@ -65,7 +69,7 @@ export function BottomDock({ onShowOrderCoach, onShowSizingCoach }: {
 
 // ─── Order Ticket ──────────────────────────────────────────
 
-function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach: () => void; onShowSizingCoach: () => void }) {
+function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach: (place: () => void) => void; onShowSizingCoach: (place: () => void) => void }) {
   const { state, dispatch, ltp, prevClose, market } = useLiveSession()
   const symbol = state.activeSymbol
   const last = ltp(symbol)
@@ -83,7 +87,7 @@ function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach
   useEffect(() => {
     setPriceStr(last.toFixed(2))
     setTriggerStr((last * 0.97).toFixed(2))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [symbol, type])
 
   // Pre-fill qty when switching to SELL based on position
@@ -92,7 +96,7 @@ function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach
       const pos = state.positions[symbol]
       if (pos && pos.qty > 0) setQtyStr(String(pos.qty))
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [side, symbol])
 
   // Numeric parsed values (NaN/0-safe)
@@ -100,14 +104,19 @@ function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach
   const price = Math.max(0, parseFloat(priceStr) || 0)
   const trigger = Math.max(0, parseFloat(triggerStr) || 0)
 
-  const refPrice = type === 'MARKET' ? last : price
+  const refPrice = type === 'MARKET' ? last : type === 'SL-M' ? trigger : price
   const cost = qty * refPrice
-  const cashAfter = state.cash - cost
-  const sizeFraction = cost / 100000
-  const exceedsCash = side === 'BUY' && cost > state.cash
+  // Cash already promised to pending buys is not available again (engine fix #3).
+  const reserved = reservedCash(state)
+  const available = state.cash - reserved
+  const cashAfter = available - cost
+  const sizeFraction = cost / STARTING_CASH
+  const exceedsCash = side === 'BUY' && cost > available
   const tooBig = sizeFraction > 0.40
   const positionForSymbol = state.positions[symbol]
-  const sellExceedsPosition = side === 'SELL' && (!positionForSymbol || qty > positionForSymbol.qty)
+  const sellable = (positionForSymbol?.qty ?? 0) - pendingSellQty(state, symbol)
+  const symbolHalted = isSymbolHalted(state, symbol)
+  const sellExceedsPosition = side === 'SELL' && qty > sellable
 
   // Validation
   const qtyValid = qty > 0
@@ -119,21 +128,22 @@ function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach
     : !priceValid ? 'Limit price must be greater than 0'
     : !triggerValid ? 'Trigger price must be greater than 0'
     : exceedsCash ? `Insufficient funds — short by ${market.currencySymbol}${Math.abs(cashAfter).toFixed(0)}`
-    : sellExceedsPosition ? `You only hold ${positionForSymbol?.qty ?? 0} shares of ${symbol}`
+    : sellExceedsPosition ? (sellable < (positionForSymbol?.qty ?? 0) ? `Only ${Math.max(0, sellable)} of your ${positionForSymbol?.qty} ${symbol} shares are free — the rest are in pending sell orders` : `You only hold ${positionForSymbol?.qty ?? 0} shares of ${symbol}`)
+    : symbolHalted ? `${symbol} is paused by a volatility halt — orders reopen at ${clockAt(state.symbolHalts![symbol].endsAtMin, market)} ${market.tz}`
     : !sessionLive ? state.status === 'HALTED' ? 'Trading halted — wait for resumption' : state.status === 'CLOSED' ? 'Market closed' : state.status === 'PAUSED' ? 'Resume the simulation to place orders' : 'Pre-market — wait for the bell'
     : null
 
   const canPlace = !errorMsg
 
-  function placeOrder() {
+  function placeOrder(seen: { orderType?: boolean; sizing?: boolean } = {}) {
     if (!canPlace) return
-    if (!state.coachShown.orderType && side === 'BUY') {
-      onShowOrderCoach()
+    if (!seen.orderType && !state.coachShown.orderType && side === 'BUY') {
+      onShowOrderCoach(() => placeOrder({ ...seen, orderType: true }))
       dispatch({ type: 'MARK_COACH_SHOWN', coach: 'orderType' })
       return
     }
-    if (tooBig && !state.coachShown.sizing && side === 'BUY') {
-      onShowSizingCoach()
+    if (!seen.sizing && tooBig && !state.coachShown.sizing && side === 'BUY') {
+      onShowSizingCoach(() => placeOrder({ ...seen, sizing: true }))
       dispatch({ type: 'MARK_COACH_SHOWN', coach: 'sizing' })
       return
     }
@@ -353,7 +363,7 @@ function OrderTicket({ onShowOrderCoach, onShowSizingCoach }: { onShowOrderCoach
         )}
 
         <button
-          onClick={placeOrder}
+          onClick={() => placeOrder()}
           disabled={!canPlace}
           style={{
             padding: '14px',

@@ -1,12 +1,18 @@
 'use client'
 
 import type { AchievementCase } from '@/types/ledger'
+import { useProgress } from '@/lib/progress/use-progress'
 
 interface Props {
   ledgerCase: AchievementCase
 }
 
 export function AchievementCaseRenderer({ ledgerCase }: Props) {
+  // Live from the player's progress (ids are `ACH-<achievement id>`, lib/progress/goals.ts).
+  const { achievements } = useProgress()
+  const a = achievements.find(x => `ACH-${x.id}` === ledgerCase.id)
+  const unlocked = !!a?.unlocked
+  const pct = Math.round((a?.progress ?? 0) * 100)
   return (
     <div style={{
       width: '100%', height: '100%',
@@ -58,10 +64,11 @@ export function AchievementCaseRenderer({ ledgerCase }: Props) {
         fontFamily: 'var(--font-anton), sans-serif',
         fontSize: '14px',
         letterSpacing: '0.22em',
-        color: '#8B0000',
+        color: unlocked ? '#107A3C' : '#8B0000',
+        borderColor: unlocked ? '#107A3C' : '#8B0000',
         textTransform: 'uppercase',
-      }}>
-        Locked
+      }} data-testid="achievement-status">
+        {unlocked ? 'Unlocked' : `Locked · ${pct}%`}
       </div>
     </div>
   )

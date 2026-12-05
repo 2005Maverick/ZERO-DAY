@@ -11,6 +11,7 @@ import { PATTERN_LABELS } from '@/lib/monitor/templates'
 import type { DetectedEvent } from '@/lib/monitor/monitor'
 import { createClient } from '@/lib/supabase/client'
 import { STUDY_MODE, studyCondition } from '@/lib/study/condition'
+import { DEMO_MODE } from '@/lib/auth/demo'
 
 // ============================================================================
 // The live room's agents (ADR-002/005/008): session sync + the decision coach.
@@ -26,14 +27,17 @@ import { STUDY_MODE, studyCondition } from '@/lib/study/condition'
 interface Card { event: DetectedEvent; result: FeedbackResult | null }
 
 export function LiveAgents() {
-  const { state, journal, dispatch } = useLiveSession()
+  const { state, journal, dispatch, restoredEntries } = useLiveSession()
   const sync = useSessionSync()
   const [card, setCard] = useState<Card | null>(null)
 
   // Refs so the coalescer (created once) always sees current values.
   const syncRef = useRef(sync)
   const statusRef = useRef(state.status)
+  const journalRef = useRef(journal)
+  const scenarioRef = useRef(state.scenarioId)
   useEffect(() => { syncRef.current = sync }, [sync])
+  useEffect(() => { journalRef.current = journal; scenarioRef.current = state.scenarioId }, [journal, state.scenarioId])
   useEffect(() => { statusRef.current = state.status }, [state.status])
 
   // 5.4 study mode: the control group plays without coach feedback (docs/STUDY.md).
@@ -56,6 +60,8 @@ export function LiveAgents() {
         fetch: (...args) => fetch(...args),
         sleep: ms => new Promise(r => setTimeout(r, ms)),
         now: () => Date.now(),
+        // ADR-017: local demo mode sends the journal; the server refuses it outside a non-production build.
+        demo: DEMO_MODE ? { scenarioId: scenarioRef.current, journal: () => journalRef.current } : undefined,
       }),
       onResult: (result, event) => setCard(c => (c && c.event.actionSeq > event.actionSeq ? c : { event, result })),
       onError: (err, event) => console.warn('[coach] feedback failed for', event.kind, err),
@@ -66,6 +72,9 @@ export function LiveAgents() {
   useEffect(() => {
     const scenario = SCENARIOS[state.scenarioId]
     const last = journal.at(-1)?.seq ?? -1
+    // A session restored after a refresh: its decisions were already coached before the
+    // refresh, so don't ask (and spend tokens) again (2026-12-05).
+    if (restoredEntries > 0 && processedSeq.current < restoredEntries - 1) processedSeq.current = restoredEntries - 1
     if (!scenario || last <= processedSeq.current) return
     const events = newEvents(journal, processedSeq.current, scenario.dataset)
     processedSeq.current = last
@@ -77,7 +86,7 @@ export function LiveAgents() {
     }
     setCard({ event, result: null })
     coalescer.current?.submit(event)
-  }, [journal, state.scenarioId, dispatch])
+  }, [journal, state.scenarioId, dispatch, restoredEntries])
 
   function dismiss() {
     setCard(null)

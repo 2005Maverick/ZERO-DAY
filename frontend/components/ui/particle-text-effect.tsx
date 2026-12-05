@@ -139,13 +139,15 @@ const SIZE_MAP: Record<LineSize, number> = {
 
 const LINE_GAP = 32
 const PIXEL_STEPS = 4
-const FRAME_MS = 1000 / 60
 
 export function ParticleTextEffect({ frames, onComplete }: ParticleTextEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const animationRef = useRef<number>(undefined)
   const particlesRef = useRef<Particle[]>([])
-  const frameCountRef = useRef(0)
+  // When the current frame started (ms). Frames advance on elapsed TIME, not on a count of
+  // animation frames: counting assumed 60 fps, so the sequence ran 2× fast on 120 Hz screens,
+  // 2× slow at 30 fps, and stalled in background tabs (2026-12-05).
+  const frameStartRef = useRef(0)
   const wordIndexRef = useRef(0)
   const currentFrameLengthRef = useRef(0)
   const completedRef = useRef(false)
@@ -311,8 +313,7 @@ export function ParticleTextEffect({ frames, onComplete }: ParticleTextEffectPro
 
     // Frame advancement based on per-frame durations
     if (!completedRef.current) {
-      frameCountRef.current++
-      if (frameCountRef.current >= currentFrameLengthRef.current) {
+      if (performance.now() - frameStartRef.current >= currentFrameLengthRef.current) {
         wordIndexRef.current++
         if (wordIndexRef.current >= frames.length) {
           completedRef.current = true
@@ -320,9 +321,9 @@ export function ParticleTextEffect({ frames, onComplete }: ParticleTextEffectPro
           particles.forEach(p => p.kill(canvas.width, canvas.height))
           setTimeout(() => onCompleteRef.current?.(), 700)
         } else {
-          frameCountRef.current = 0
+          frameStartRef.current = performance.now()
           const next = frames[wordIndexRef.current]
-          currentFrameLengthRef.current = Math.round((next.durationMs ?? 4000) / FRAME_MS)
+          currentFrameLengthRef.current = next.durationMs ?? 4000
           renderFrame(next, canvas)
         }
       }
@@ -343,7 +344,8 @@ export function ParticleTextEffect({ frames, onComplete }: ParticleTextEffectPro
     window.addEventListener('resize', resize)
 
     if (frames.length > 0) {
-      currentFrameLengthRef.current = Math.round((frames[0].durationMs ?? 4000) / FRAME_MS)
+      frameStartRef.current = performance.now()
+      currentFrameLengthRef.current = frames[0].durationMs ?? 4000
       renderFrame(frames[0], canvas)
     }
 
@@ -378,7 +380,7 @@ export function ParticleTextEffect({ frames, onComplete }: ParticleTextEffectPro
       canvas.removeEventListener("mousemove", handleMouseMove)
       canvas.removeEventListener("contextmenu", handleContextMenu)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [])
 
   return (

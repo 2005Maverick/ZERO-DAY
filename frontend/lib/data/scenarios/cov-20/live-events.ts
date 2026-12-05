@@ -30,10 +30,10 @@ export const COV20_NEWS_EVENTS: NewsEvent[] = [
   // Noise — recycled headline
   { id: 'n5',  fireAt: ist(10, 14), flag: '✈',  headline: 'IndiGo management memo: route review \"under consideration\" (yesterday\'s news)',     severity: 'low',      classification: 'noise',  source: 'CNBC TV-18 · 10:14',  impacts: [] },
 
-  // Big signal — circuit breaker about to trigger
-  { id: 'n6',  fireAt: ist(10, 30), flag: '⚠',  headline: 'Sensex breaches 1,800-point threshold — lower-circuit halt expected within minutes',  severity: 'critical', classification: 'signal', source: 'CNBC · 10:30',         impacts: [] },
+  // Big signal — selling accelerates
+  { id: 'n6',  fireAt: ist(10, 30), flag: '⚠',  headline: 'Sensex down 1,800 points — selling accelerates across every sector',  severity: 'critical', classification: 'signal', source: 'CNBC · 10:30',         impacts: [] },
 
-  { id: 'n7',  fireAt: ist(10, 32), flag: '🛑', headline: 'TRADING HALTED — NIFTY breaches 5% lower circuit · 15-minute pause begins',           severity: 'critical', classification: 'signal', source: 'NSE · 10:32',         impacts: [] },
+  { id: 'n7',  fireAt: ist(10, 32), flag: '🛑', headline: 'NIFTY breaks −5% intraday · the NSE market-wide circuit breaker is still far off at −10%',           severity: 'critical', classification: 'signal', source: 'NSE · 10:32',         impacts: [] },
 
   { id: 'n8',  fireAt: ist(10, 38), flag: '⛽', headline: 'BRENT BREAKS BELOW $32 — Saudi-Russia OPEC+ collapse drives 31% intraday crash',        severity: 'critical', classification: 'signal', source: 'Reuters · 10:38',
     impacts: [{ symbol: 'RELIANCE', pctImpact: -0.035 }, { symbol: 'INDIGO', pctImpact: +0.022 }, { symbol: 'HDFCBANK', pctImpact: -0.012 }] },
@@ -41,8 +41,8 @@ export const COV20_NEWS_EVENTS: NewsEvent[] = [
   // Noise — SEBI memo
   { id: 'n9',  fireAt: ist(10, 47), flag: '📜', headline: 'SEBI: routine memo on enhanced disclosure for FII transactions',                       severity: 'low',      classification: 'noise',  source: 'SEBI · 10:47',         impacts: [] },
 
-  // Resumption + signal
-  { id: 'n10', fireAt: ist(10, 47), flag: '🔔', headline: 'Trading resumes — NIFTY now -6.1%, all sectoral indices in red',                       severity: 'high',     classification: 'signal', source: 'NSE · 10:47',         impacts: [] },
+  // Failed bounce + signal
+  { id: 'n10', fireAt: ist(10, 47), flag: '🔔', headline: 'Brief bounce fades — NIFTY now -6.1%, all sectoral indices in red',                       severity: 'high',     classification: 'signal', source: 'NSE · 10:47',         impacts: [] },
 
   // Pharma signal
   { id: 'n11', fireAt: ist(11, 12), flag: '💊', headline: 'Sun Pharma announces hydroxychloroquine donation programme — sector rotation accelerates', severity: 'medium', classification: 'signal', source: 'BSE Filing · 11:12',
@@ -83,7 +83,9 @@ export const COV20_NEWS_EVENTS: NewsEvent[] = [
 // ─── Circuit breakers ───────────────────────────────────────
 
 export const COV20_CIRCUITS: CircuitBreakerEvent[] = [
-  { fireAt: ist(10, 32), level: 5, haltMinutes: 15 },
+  // None. The 15-minute "5% halt" that was here is not an NSE rule: NSE's market-wide
+  // circuit breakers trigger at 10/15/20% of the index, and NIFTY fell about 5% on
+  // 9 March 2020 without a halt (the first 2020 halts were 13 and 23 March).
 ]
 
 // ─── ORUS reactive whispers ─────────────────────────────────
@@ -92,8 +94,8 @@ export const COV20_WHISPERS: OrusWhisper[] = [
   { fireAt: ist(9, 16),  text: 'Bell\'s rung. First 15 minutes is institutional auction noise — watch, don\'t trade.',                            severity: 'low' },
   { fireAt: ist(9, 33),  text: 'Italy lockdown was your INDIGO sensitivity warning materializing. Pharma is the textbook hedge — note the rotation.', severity: 'medium' },
   { fireAt: ist(10, 15), text: 'That \"under review\" headline is yesterday\'s news being recycled. Noise. Ignore it.',                            severity: 'low' },
-  { fireAt: ist(10, 33), text: 'Circuit breaker. This is what panic looks like. When you come back, every screen will be redder than now.',         severity: 'high' },
-  { fireAt: ist(10, 50), text: 'Resumption gap-down. Most retail averages down here and gets carried out. Hold cash if you have no edge.',          severity: 'high' },
+  { fireAt: ist(10, 33), text: 'Down 5% and still falling. This is what panic looks like. Decide your plan before you touch the ticket.',         severity: 'high' },
+  { fireAt: ist(10, 50), text: 'The bounce failed. Most retail averages down here and gets carried out. Hold cash if you have no edge.',          severity: 'high' },
   { fireAt: ist(11, 30), text: 'WHO pandemic declaration imminent — capitulation low likely forming. Look for divergences before buying.',          severity: 'high' },
   { fireAt: ist(12, 10), text: 'Counter-intuitive: airlines benefit from cheap oil. Note this — fundamentals tab told you the oil sensitivity.',    severity: 'medium' },
   { fireAt: ist(13, 18), text: 'Banking selling on YES Bank fears — sector contagion. HDFCBANK is the cleanest balance sheet but moves with the pack.', severity: 'medium' },

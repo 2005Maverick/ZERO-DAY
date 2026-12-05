@@ -37,7 +37,7 @@ function leadIndex(s: ScenarioInfo): string {
 export function buildDebriefSystemPrompt(s: ScenarioInfo): string {
   const { market } = s
   const cur = market.currencySymbol
-  const currencyWord = market.currency === 'INR' ? 'rupees' : 'dollars'
+  const currencyWord = market.currency === 'INR' ? 'rupees' : market.currency === 'GBP' ? 'pounds' : 'dollars'
   const lead = leadIndex(s)
   const indices = indexList(s)
   const tone = market.exchange === 'NSE'

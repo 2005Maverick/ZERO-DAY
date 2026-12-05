@@ -45,7 +45,8 @@ export interface ModelRequest {
    * Structured output (single-shot agents only: Groq can't combine it with tools or streaming).
    * strict: true = constrained decoding; only some models support it.
    */
-  responseFormat?: { type: 'json_schema'; json_schema: { name: string; strict: boolean; schema: Record<string, unknown> } }
+  /** type 'json_object' (plain JSON mode, single-shot fallback): json_schema is kept for the audit log but not sent. */
+  responseFormat?: { type: 'json_schema' | 'json_object'; json_schema: { name: string; strict: boolean; schema: Record<string, unknown> } }
   maxTokens: number
   temperature?: number
   /** reasoning models only; omitted from the request when unset */
@@ -101,7 +102,7 @@ export function createGroqCaller({ keys, baseUrl = 'https://api.groq.com/openai/
       messages: req.messages,
       ...(req.tools?.length ? { tools: req.tools, tool_choice: req.toolChoice ?? 'auto' } : {}),
       ...(req.tools?.length && req.parallelToolCalls !== undefined ? { parallel_tool_calls: req.parallelToolCalls } : {}),
-      ...(req.responseFormat ? { response_format: req.responseFormat } : {}),
+      ...(req.responseFormat ? { response_format: req.responseFormat.type === 'json_object' ? { type: 'json_object' } : req.responseFormat } : {}),
       max_completion_tokens: req.maxTokens,
       temperature: req.temperature ?? 0.2,
       ...(req.reasoningEffort ? { reasoning_effort: req.reasoningEffort } : {}),

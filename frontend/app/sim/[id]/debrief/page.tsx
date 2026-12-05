@@ -10,7 +10,10 @@ import { detectMistakes } from '@/lib/behavior/mistakes'
 import { classifyArchetype } from '@/lib/behavior/archetype'
 import type { ArchetypeCard, BehaviorProfile, DebriefResponse, Mistake, TraceEvent } from '@/lib/behavior/types'
 import { SCENARIOS, DEFAULT_SCENARIO } from '@/lib/engine/scenarios'
-import { formatMoney, signedMoney, type MarketSpec } from '@/lib/engine/markets'
+import { formatMoney, signedMoney, clockAt, type MarketSpec } from '@/lib/engine/markets'
+import { DirectorPanel, CurriculumPanel } from '@/components/debrief/agent-panels'
+import { DebriefComparison } from '@/components/debrief/debrief-comparison'
+import { saveLastArchetype } from '@/lib/director/storage'
 
 type LoadState = 'loading' | 'no-data' | 'computing' | 'streaming' | 'ready' | 'fallback'
 
@@ -26,7 +29,7 @@ export default function DebriefPage({ params }: { params: Promise<{ id: string }
   const [events, setEvents] = useState<TraceEvent[]>([])
 
   useEffect(() => {
-    const persisted = readTrace()
+    const persisted = readTrace(id)
     if (!persisted || persisted.events.length === 0) {
       setLoadState('no-data')
       return
@@ -36,6 +39,7 @@ export default function DebriefPage({ params }: { params: Promise<{ id: string }
     const m = detectMistakes(p, persisted.events)
     const a = classifyArchetype(p, m)
     setProfile(p); setMistakes(m); setArchetype(a)
+    saveLastArchetype(a.archetype)   // ADR-017: a fallback input for the Director's next plan
     setLoadState('streaming')
 
     // Pick the most diagnostic events for the LLM
@@ -128,6 +132,11 @@ export default function DebriefPage({ params }: { params: Promise<{ id: string }
 
         {/* PANEL 6 — Archetype card */}
         <ArchetypePanel archetype={archetype} tomorrow={debrief?.tomorrow}/>
+
+        {/* ADR-017: what the Director targeted, and the Curriculum agent's next steps */}
+        <DirectorPanel scenarioId={id} clock={m => clockAt(m, market)}/>
+        <CurriculumPanel events={events}/>
+        <DebriefComparison scenarioId={id}/>
 
         {/* CROSS-FLOW — refresh in academy */}
         <AcademyRefreshPanel mistakes={mistakes} router={router}/>

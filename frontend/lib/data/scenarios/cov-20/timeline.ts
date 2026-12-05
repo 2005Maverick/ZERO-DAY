@@ -15,13 +15,13 @@ import type { StockTimeline, IntradayBar } from '@/types/live'
 
 // Path shape (% of session): controls path of close prices through the day.
 // Values are from 0 (start of day) to 1 (close of day).
-// COV-20 shape: gap down, deepen for first 75min, halt, recover slightly, drift to lows by 13:00, modest bounce into close
+// COV-20 shape: gap down, deepen for first 75min, pause, recover slightly, drift to lows by 13:00, modest bounce into close
 const PATH_SHAPE: { t: number; pct: number }[] = [
   { t: 0.00, pct: 0.00 },     // open (gap-down baseline)
   { t: 0.04, pct: 0.20 },     // 09:30 — opening sell-off
   { t: 0.10, pct: 0.45 },     // 09:45
-  { t: 0.20, pct: 0.85 },     // 10:32 — circuit breaker low
-  { t: 0.24, pct: 0.85 },     // halt (flat)
+  { t: 0.20, pct: 0.85 },     // 10:32 — morning low
+  { t: 0.24, pct: 0.85 },     // stall (flat)
   { t: 0.28, pct: 0.95 },     // 10:50 — resumption deeper
   { t: 0.36, pct: 1.00 },     // 11:30 — capitulation low
   { t: 0.45, pct: 0.85 },     // 12:00 — first bounce

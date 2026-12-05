@@ -6,9 +6,15 @@
 // Multi-scenario (M4, 2026-10-03, by Claude at Bhavya's request): prices, session
 // length and circuit breakers come from state.scenarioId's dataset; the trading
 // logic itself is unchanged.
+// Reactive market (ADR-015, Claude 2026-12-04): an opt-in mode, chosen with
+// SET_MARKET_MODE before the first tick, where prices come from a crowd of trader
+// agents in state.market and the player's fills walk its order book. In replay
+// mode (the default) nothing here behaves differently: state.market is absent.
 
 import type { LiveSessionState, Order, Position } from '@/types/live'
 import { SCENARIOS, DEFAULT_SCENARIO } from './scenarios'
+import { createMarket, executeAgainstBook, reactivePrice, stepCrowd } from '@/lib/market/reactive'
+import type { MarketMode } from '@/lib/market/types'
 
 // ─── Initial state ──────────────────────────────────────────
 
@@ -56,6 +62,14 @@ export type Action =
   | { type: 'CANCEL_ORDER'; id: string }
   | { type: 'SET_STOP'; symbol: string; stopPrice: number | null }
   | { type: 'MARK_COACH_SHOWN'; coach: 'orderType' | 'stopLoss' | 'sizing' }
+  /** Reactive market (ADR-015). Accepted only before the first tick and the first order; else a no-op. */
+  | { type: 'SET_MARKET_MODE'; mode: MarketMode; seed?: number }
+  /**
+   * The Director's plan for this session (ADR-017), journaled so the server sees what
+   * pressure the player was under. A no-op for the engine: it changes no state, so
+   * replay, Monitor and the scorecard are unaffected.
+   */
+  | { type: 'DIRECTOR_PLAN'; planId: string; target: string | null }
 
 // ─── Helpers ────────────────────────────────────────────────
 
@@ -67,15 +81,44 @@ export function getPriceAtMinute(symbol: string, minute: number, scenarioId: str
   return tl.bars[idx]?.close ?? tl.prevClose
 }
 
-function snapshotPositions(positions: Record<string, Position>, atMinute: number, scenarioId: string): {
+/**
+ * The price the engine uses for `symbol` at `minute` (default: now): the scenario's
+ * path in replay mode, the crowd's trades in reactive mode (never later than now).
+ * Everything that prices a live session should read this, not getPriceAtMinute.
+ */
+export function priceOf(state: Pick<LiveSessionState, 'scenarioId' | 'currentMinute' | 'market'>, symbol: string, minute: number = state.currentMinute): number {
+  return state.market ? reactivePrice(state.market, symbol, minute) : getPriceAtMinute(symbol, minute, state.scenarioId)
+}
+
+export const marketModeOf = (state: Pick<LiveSessionState, 'market'>): MarketMode => (state.market ? 'reactive' : 'replay')
+
+/** A valid crowd seed: a non-negative 32-bit integer. */
+const isSeed = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 0xffffffff
+
+function setMarketMode(state: LiveSessionState, mode: unknown, seed: unknown): LiveSessionState {
+  // Only before anything has happened: the mode must be fixed for the whole session.
+  if (state.currentMinute !== 0 || state.orders.length > 0 || state.status === 'CLOSED') return state
+  if (seed !== undefined && !isSeed(seed)) return state
+  if (mode === 'reactive') return { ...state, market: createMarket(state.scenarioId, seed ?? 0) }
+  if (mode === 'replay') {
+    if (!state.market) return state
+    const { market: _dropped, ...rest } = state
+    void _dropped
+    return rest
+  }
+  return state
+}
+
+function snapshotPositions(state: LiveSessionState): {
   totalValue: number; unrealised: number
 } {
+  const positions = state.positions
   let totalValue = 0
   let unrealised = 0
   for (const sym in positions) {
     const p = positions[sym]
     if (!p.qty) continue
-    const ltp = getPriceAtMinute(sym, atMinute, scenarioId)
+    const ltp = priceOf(state, sym)
     totalValue += Math.abs(p.qty) * ltp
     unrealised += p.qty * (ltp - p.avgPrice)
   }
@@ -107,11 +150,16 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
     case 'MARK_COACH_SHOWN':
       return { ...state, coachShown: { ...state.coachShown, [action.coach]: true } }
 
+    case 'SET_MARKET_MODE':
+      return setMarketMode(state, action.mode, action.seed)
+    case 'DIRECTOR_PLAN':
+      return state   // a record, not a state change (ADR-017)
+
     case 'SKIP_HALT': {
       if (!state.currentHalt) return state
       // Jump time forward to halt end, resume LIVE
       const next = state.currentHalt.endsAtMin
-      return { ...state, currentMinute: next, currentHalt: null, status: 'LIVE' }
+      return fireNews({ ...state, currentMinute: next, currentHalt: null, status: 'LIVE' })
     }
 
     case 'TICK': {
@@ -144,13 +192,28 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
         }
       }
 
+      // Reactive market: the crowd trades this minute (not during a market-wide halt or a stock's own halt).
+      if (working.market && working.status === 'LIVE') {
+        const w = working
+        working = { ...w, market: stepCrowd(w.market!, w.scenarioId, next, sym => isSymbolHalted(w, sym)) }
+      }
+
+      // News fires at its minute (AUDIT §1.4 #2: firedNewsIds was never written).
+      // `<=` so a SKIP_HALT jump can't skip a headline.
+      working = fireNews(working)
+
+      // Per-stock volatility halts (LULD-style, ADR-013): only for markets that define them.
+      working = updateSymbolHalts(working)
+
       // Match pending orders only when actively LIVE (not halted)
       if (working.status === 'LIVE') {
         working = matchOrders(working)
+        // Position stops set with SET_STOP now execute (AUDIT §1.4 #1).
+        working = triggerPositionStops(working)
       }
 
       // Capture equity point every minute
-      const snap = snapshotPositions(working.positions, working.currentMinute, working.scenarioId)
+      const snap = snapshotPositions(working)
       const equity = working.cash + snap.totalValue
       const last = working.equityCurve[working.equityCurve.length - 1]
       if (!last || working.currentMinute - last.minute >= 1) {
@@ -172,11 +235,18 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
         status: 'PENDING',
         placedAtMin: state.currentMinute,
       }
-      // Validate funds for BUY
+      if (!(order.quantity > 0) || !Number.isFinite(order.quantity)) {
+        return { ...state, orders: [...state.orders, { ...order, status: 'REJECTED', reason: 'Quantity must be positive' }] }
+      }
+      if (isSymbolHalted(state, order.symbol)) {
+        return { ...state, orders: [...state.orders, { ...order, status: 'REJECTED', reason: 'Stock is in a volatility halt' }] }
+      }
+      // Validate funds for BUY. Cash already promised to pending buys is reserved
+      // (AUDIT §1.4 #3: several pending buys could each pass and all fill).
       if (order.side === 'BUY') {
-        const refPrice = order.price ?? getPriceAtMinute(order.symbol, state.currentMinute, state.scenarioId)
+        const refPrice = orderRefPrice(order, state)
         const cost = order.quantity * refPrice
-        if (cost > state.cash) {
+        if (cost > state.cash - reservedCash(state)) {
           // Reject
           return {
             ...state,
@@ -187,7 +257,8 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
       // Validate qty for SELL
       if (order.side === 'SELL') {
         const pos = state.positions[order.symbol]
-        if (!pos || pos.qty < order.quantity) {
+        // Shares already promised to pending sells can't be sold twice (AUDIT §1.4 #4).
+        if (!pos || pos.qty - pendingSellQty(state, order.symbol) < order.quantity) {
           return {
             ...state,
             orders: [...state.orders, { ...order, status: 'REJECTED', reason: 'Position too small to sell' }],
@@ -226,12 +297,15 @@ export function reducer(state: LiveSessionState, action: Action): LiveSessionSta
 
 // Match all pending orders against current tick
 function matchOrders(state: LiveSessionState): LiveSessionState {
+  // Reactive mode: fills walk the crowd's book, so each fill moves the market for the next one.
+  let market = state.market
   let cash = state.cash
   let positions = { ...state.positions }
   let realisedPnL = state.realisedPnL
   const orders = state.orders.map(o => {
     if (o.status !== 'PENDING') return o
-    const price = getPriceAtMinute(o.symbol, state.currentMinute, state.scenarioId)
+    if (isSymbolHalted(state, o.symbol)) return o
+    const price = market ? reactivePrice(market, o.symbol, state.currentMinute) : getPriceAtMinute(o.symbol, state.currentMinute, state.scenarioId)
     let fill = false
     let fillPrice = price
     if (o.type === 'MARKET') { fill = true }
@@ -246,8 +320,30 @@ function matchOrders(state: LiveSessionState): LiveSessionState {
     }
     if (!fill) return o
 
+    // Reactive: the fill price is what walking the book costs (price impact). A limit
+    // that can't fill the whole quantity leaves the order pending (no partial fills).
+    let nextMarket = market
+    if (market) {
+      const qty = o.side === 'SELL' ? Math.min(positions[o.symbol]?.qty ?? 0, o.quantity) : o.quantity
+      if (qty > 0) {
+        const cap = o.type === 'LIMIT' || o.type === 'SL' ? o.price : undefined
+        const ex = executeAgainstBook(market, state.scenarioId, o.symbol, o.side, qty, state.currentMinute, cap)
+        if (!ex) return o
+        fillPrice = ex.avgPrice
+        nextMarket = ex.market
+      }
+    }
+
     // Apply fill to portfolio
     const cost = o.quantity * fillPrice
+    if (o.side === 'BUY' && cost > cash + 1e-9) {
+      return { ...o, status: 'REJECTED' as const, reason: market ? 'Insufficient funds at fill: your order moved the price' : 'Insufficient funds at fill' }
+    }
+    if (o.side === 'SELL' && !(positions[o.symbol]?.qty > 0)) {
+      return { ...o, status: 'REJECTED' as const, reason: 'No shares left to sell at fill' }
+    }
+    market = nextMarket
+    let filledQty = o.quantity
     if (o.side === 'BUY') {
       const cur = positions[o.symbol]
       if (cur && cur.qty > 0) {
@@ -265,6 +361,7 @@ function matchOrders(state: LiveSessionState): LiveSessionState {
       const cur = positions[o.symbol]
       if (cur) {
         const closeQty = Math.min(cur.qty, o.quantity)
+        filledQty = closeQty
         const realised = (fillPrice - cur.avgPrice) * closeQty
         realisedPnL += realised
         const remaining = cur.qty - closeQty
@@ -276,10 +373,10 @@ function matchOrders(state: LiveSessionState): LiveSessionState {
         cash += closeQty * fillPrice
       }
     }
-    return { ...o, status: 'FILLED' as const, filledAtMin: state.currentMinute, filledPrice: fillPrice }
+    return { ...o, status: 'FILLED' as const, filledAtMin: state.currentMinute, filledPrice: fillPrice, filledQty }
   })
 
-  return { ...state, orders, cash, positions, realisedPnL }
+  return market ? { ...state, orders, cash, positions, realisedPnL, market } : { ...state, orders, cash, positions, realisedPnL }
 }
 
 // Square off all positions at end of session
@@ -289,10 +386,99 @@ function squareOffAtMinute(state: LiveSessionState, minute: number): LiveSession
   for (const sym in state.positions) {
     const p = state.positions[sym]
     if (!p.qty) continue
-    const ltp = getPriceAtMinute(sym, minute, state.scenarioId)
+    const ltp = priceOf(state, sym, minute)
     const realised = (ltp - p.avgPrice) * p.qty
     realisedPnL += realised
     cash += p.qty * ltp
   }
   return { ...state, cash, positions: {}, realisedPnL }
+}
+
+// ─── Helpers added 2026-12-04 (engine fixes, AUDIT §1.4 #1–#4, ADR-013) ─────
+
+/** Price used to reserve cash for a BUY: its limit, else its trigger, else the last price. */
+function orderRefPrice(o: Pick<Order, 'price' | 'triggerPrice' | 'symbol'>, state: LiveSessionState): number {
+  return o.price ?? o.triggerPrice ?? priceOf(state, o.symbol)
+}
+
+/** Cash promised to pending BUY orders. */
+export function reservedCash(state: LiveSessionState): number {
+  let r = 0
+  for (const o of state.orders) if (o.status === 'PENDING' && o.side === 'BUY') r += o.quantity * orderRefPrice(o, state)
+  return r
+}
+
+/** Shares promised to pending SELL orders on one symbol. */
+export function pendingSellQty(state: LiveSessionState, symbol: string): number {
+  let q = 0
+  for (const o of state.orders) if (o.status === 'PENDING' && o.side === 'SELL' && o.symbol === symbol) q += o.quantity
+  return q
+}
+
+function fireNews(state: LiveSessionState): LiveSessionState {
+  const fired = new Set(state.firedNewsIds)
+  const due = scenarioOf(state.scenarioId).dataset.news
+    .filter(n => n.fireAt <= state.currentMinute && !fired.has(n.id))
+    .sort((a, b) => a.fireAt - b.fireAt)
+    .map(n => n.id)
+  return due.length ? { ...state, firedNewsIds: [...state.firedNewsIds, ...due] } : state
+}
+
+/** A position stop sells the whole position at market once the price is at or below it. */
+function triggerPositionStops(state: LiveSessionState): LiveSessionState {
+  let working = state
+  for (const sym of Object.keys(state.positions).sort()) {
+    const p = working.positions[sym]
+    if (!p || !(p.qty > 0) || p.stopPrice == null) continue
+    if (isSymbolHalted(working, sym)) continue
+    const price = priceOf(working, sym)
+    if (price > p.stopPrice) continue
+    const free = p.qty - pendingSellQty(working, sym)
+    if (free <= 0) continue
+    const stopOrder: Order = {
+      id: `o${working.orders.length + 1}`, symbol: sym, side: 'SELL', type: 'SL-M', validity: 'DAY',
+      quantity: free, triggerPrice: p.stopPrice, status: 'PENDING', placedAtMin: working.currentMinute,
+      reason: 'Stop-loss triggered', origin: 'stop',
+    }
+    working = matchOrders({ ...working, orders: [...working.orders, stopOrder] })
+    const after = working.positions[sym]
+    if (after) working = { ...working, positions: { ...working.positions, [sym]: { ...after, stopPrice: undefined } } }
+  }
+  return working
+}
+
+// ─── Per-stock volatility halts (LULD-style) ────────────────
+// US "Limit Up-Limit Down": a stock pauses 5 minutes when its price moves outside
+// a band around its reference price (here: the previous 5-minute bar's close).
+// Band 10% for non-S&P 500 stocks over $3, doubled in the first 15 and last 25
+// minutes. Only markets with `market.volatilityHalts` use it (NYSE scenarios).
+
+export function isSymbolHalted(state: LiveSessionState, symbol: string): boolean {
+  const h = state.symbolHalts?.[symbol]
+  return !!h && state.currentMinute < h.endsAtMin
+}
+
+function updateSymbolHalts(state: LiveSessionState): LiveSessionState {
+  const sc = scenarioOf(state.scenarioId)
+  const rule = sc.market.volatilityHalts
+  if (!rule) return state
+  const m = state.currentMinute
+  const halts = { ...(state.symbolHalts ?? {}) }
+  let changed = false
+  for (const sym of Object.keys(halts)) {
+    if (m >= halts[sym].endsAtMin) { delete halts[sym]; changed = true }
+  }
+  if (m < 5 || m % 5 !== 0) return changed ? { ...state, symbolHalts: halts } : state
+  const edge = m < 15 || m >= sc.market.sessionMinutes - 25
+  const band = rule.bandPct * (edge ? 2 : 1)
+  for (const sym of Object.keys(sc.dataset.timeline)) {
+    if (halts[sym]) continue
+    const ref = priceOf(state, sym, m - 5)
+    const now = priceOf(state, sym, m)
+    if (ref > 0 && Math.abs(now / ref - 1) > band) {
+      halts[sym] = { startedAtMin: m, endsAtMin: m + rule.pauseMinutes, movePct: now / ref - 1 }
+      changed = true
+    }
+  }
+  return changed ? { ...state, symbolHalts: halts } : state
 }

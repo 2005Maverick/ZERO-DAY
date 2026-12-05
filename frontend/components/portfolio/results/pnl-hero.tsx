@@ -68,7 +68,7 @@ export function PnlHero({ finalValue, startingCapital, pnlRupees, pnlPct }: Prop
         lineHeight: 1,
         marginBottom: '12px',
       }}>
-        ₹{displayValue.toLocaleString('en-IN')}
+        ₹{Math.round(displayValue).toLocaleString('en-IN')}
       </div>
 
       <div style={{
@@ -78,7 +78,7 @@ export function PnlHero({ finalValue, startingCapital, pnlRupees, pnlPct }: Prop
         color,
         marginBottom: '8px',
       }}>
-        {isPositive ? '+' : '-'}₹{displayPnl.toLocaleString('en-IN')} ({isPositive ? '+' : ''}{pnlPct.toFixed(2)}%)
+        {isPositive ? '+' : '-'}₹{Math.round(displayPnl).toLocaleString('en-IN')} ({isPositive ? '+' : ''}{pnlPct.toFixed(2)}%)
       </div>
 
       <div style={{
@@ -86,7 +86,7 @@ export function PnlHero({ finalValue, startingCapital, pnlRupees, pnlPct }: Prop
         fontSize: '13px',
         color: '#475569',
       }}>
-        Started with ₹{startingCapital.toLocaleString('en-IN')} · Nifty 50 fell −5.2% that day
+        Started with ₹{Math.round(startingCapital).toLocaleString('en-IN')} · on the real 9 March 2020 the Sensex fell 5.2% and the Nifty 4.9%
       </div>
 
       {isPositive && (

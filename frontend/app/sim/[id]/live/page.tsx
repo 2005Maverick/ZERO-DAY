@@ -1,6 +1,7 @@
 'use client'
 
-import { use, useState, useEffect } from 'react'
+import { use, useState, useEffect, useRef } from 'react'
+import { useProgress } from '@/lib/progress/use-progress'
 import { useRouter, notFound } from 'next/navigation'
 import { SCENARIOS } from '@/lib/engine/scenarios'
 import { LiveSessionProvider, useLiveSession } from '@/lib/contexts/live-session-context'
@@ -12,21 +13,34 @@ import { LiveTutorial } from '@/components/live/live-tutorial'
 import { LiveCoachPrompts } from '@/components/live/live-coach-prompts'
 import { TraceBridge } from '@/lib/behavior/trace-bridge'
 import { LiveAgents } from '@/components/live/live-agents'
+import { ProgressRecorder } from '@/components/progress/progress-recorder'
+import { ConsentGate } from '@/components/app/consent-gate'
+import { MarketModeChooser } from '@/components/live/market-mode'
+import { LiveDirector } from '@/components/live/live-director'
 import {
   NewsDropOverlay, CircuitBreakerOverlay, EndOfDayModal,
   OrderTypeCoach, SizingCoach,
 } from '@/components/live/overlays'
 
-export default function LiveRoomPage({ params }: { params: Promise<{ id: string }> }) {
+export default function LiveRoomPage({ params, searchParams }: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
   const { id } = use(params)
+  // ADR-015: /sim/<id>/live?mode=reactive starts a new session in the reactive market.
+  const mode = use(searchParams).mode === 'reactive' ? 'reactive' : 'replay'
   // M4: the route picks the scenario. Unknown ids 404 instead of silently playing COV-20.
   if (!SCENARIOS[id]) notFound()
   return (
-    <LiveSessionProvider scenarioId={id}>
+    <ConsentGate>
+    <LiveSessionProvider scenarioId={id} initialMarketMode={mode}>
       <TraceBridge />
       <LiveAgents />
+      <ProgressRecorder />
+      <LiveDirector />
       <LiveRoomShell />
     </LiveSessionProvider>
+    </ConsentGate>
   )
 }
 
@@ -36,7 +50,30 @@ function LiveRoomShell() {
   const [exitConfirm, setExitConfirm] = useState(false)
   const [orderCoach, setOrderCoach] = useState(false)
   const [sizingCoach, setSizingCoach] = useState(false)
-  const { state, dispatch } = useLiveSession()
+  // The explainer's "Place my order" button continues the order that opened it.
+  const pendingPlace = useRef<(() => void) | null>(null)
+  const confirmPlace = (close: () => void) => {
+    const place = pendingPlace.current
+    pendingPlace.current = null
+    close()
+    place?.()
+  }
+  const { state, dispatch, resumedAt, discardSaved, clock, market } = useLiveSession()
+  const [resumeNotice, setResumeNotice] = useState(false)
+
+  // Settings → default speed: applied once when a new session starts.
+  const { settings, loaded } = useProgress()
+  const speedApplied = useRef(false)
+  useEffect(() => {
+    if (!loaded || speedApplied.current || !state.started || resumedAt !== null) return
+    speedApplied.current = true
+    if (settings.defaultSpeed !== state.speed) dispatch({ type: 'SET_SPEED', speed: settings.defaultSpeed })
+  }, [loaded, settings.defaultSpeed, state.started, state.speed, resumedAt, dispatch])
+
+  // A session restored after a refresh skips the walkthrough and waits, paused.
+  useEffect(() => {
+    if (resumedAt !== null) { setTutorialOpen(false); setResumeNotice(true) }
+  }, [resumedAt])
 
   // Keep the clock frozen while the pre-game tutorial is showing
   useEffect(() => {
@@ -93,8 +130,8 @@ function LiveRoomShell() {
           </div>
           <div style={{ gridColumn: 1, gridRow: 2, minHeight: 0 }}>
             <BottomDock
-              onShowOrderCoach={() => setOrderCoach(true)}
-              onShowSizingCoach={() => setSizingCoach(true)}
+              onShowOrderCoach={place => { pendingPlace.current = place; setOrderCoach(true) }}
+              onShowSizingCoach={place => { pendingPlace.current = place; setSizingCoach(true) }}
             />
           </div>
         </div>
@@ -109,6 +146,9 @@ function LiveRoomShell() {
         }}
       />
 
+      {/* Market mode (ADR-015): chosen during the walkthrough, before the clock starts */}
+      {tutorialOpen && <MarketModeChooser/>}
+
       {/* In-session coaching — fires at minutes 0, 5, 12 after bell rings */}
       {!tutorialOpen && <LiveCoachPrompts/>}
 
@@ -116,8 +156,23 @@ function LiveRoomShell() {
       <NewsDropOverlay/>
       <CircuitBreakerOverlay/>
       <EndOfDayModal onContinue={() => router.push(`/sim/${state.scenarioId}/debrief`)}/>
-      <OrderTypeCoach open={orderCoach} onClose={() => setOrderCoach(false)}/>
-      <SizingCoach open={sizingCoach} onClose={() => setSizingCoach(false)}/>
+      <OrderTypeCoach open={orderCoach} onClose={() => { pendingPlace.current = null; setOrderCoach(false) }} onConfirm={() => confirmPlace(() => setOrderCoach(false))}/>
+      <SizingCoach open={sizingCoach} onClose={() => { pendingPlace.current = null; setSizingCoach(false) }} onConfirm={() => confirmPlace(() => setSizingCoach(false))}/>
+
+      {resumeNotice && resumedAt !== null && (
+        <div role="status" data-testid="resume-notice" style={{
+          position: 'fixed', top: 64, left: '50%', transform: 'translateX(-50%)', zIndex: 95,
+          padding: '10px 16px', borderRadius: 8, border: '1px solid #10B981', background: 'rgba(0,20,12,0.92)',
+          color: '#E0E0E0', fontFamily: 'var(--font-inter), sans-serif', fontSize: 12, display: 'flex', gap: 12, alignItems: 'center',
+        }}>
+          <span>Session restored at {clock(resumedAt)} {market.tz} after the page reloaded. The clock is paused.</span>
+          <button onClick={() => { setResumeNotice(false); dispatch({ type: 'RESUME' }) }} style={{
+            padding: '5px 10px', borderRadius: 5, border: '1px solid #10B981', background: '#10B981', color: '#000',
+            fontWeight: 700, fontSize: 11, cursor: 'pointer',
+          }}>Resume</button>
+          <button onClick={() => setResumeNotice(false)} aria-label="Dismiss" style={{ background: 'none', border: 'none', color: '#808080', cursor: 'pointer' }}>✕</button>
+        </div>
+      )}
 
       {/* Exit confirmation */}
       {exitConfirm && (
@@ -152,7 +207,7 @@ function LiveRoomShell() {
                   fontSize: '11px', fontWeight: 700, letterSpacing: '0.18em',
                   textTransform: 'uppercase', cursor: 'pointer',
                 }}>Cancel</button>
-                <button onClick={() => { setExitConfirm(false); router.push('/ledger?case=35') }} style={{
+                <button onClick={() => { setExitConfirm(false); discardSaved(); router.push('/ledger?case=35') }} style={{
                   flex: 1, padding: '11px',
                   background: 'linear-gradient(180deg, #FF1F1F, #8B0000)',
                   border: '1px solid #FF1F1F', borderRadius: '6px', color: '#E0E0E0',

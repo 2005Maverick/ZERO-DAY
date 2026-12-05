@@ -161,7 +161,7 @@ export function StockCard({ stock, currentPrice, allocation, revealPhase, elapse
               <span style={{ color: '#475569', marginLeft: '4px' }}>({allocation.shares.toFixed(2)} sh)</span>
             </div>
             <div style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px', color: allocation.pnlRupees >= 0 ? '#22c55e' : '#ef4444' }}>
-              {allocation.pnlRupees >= 0 ? '+' : ''}₹{Math.round(allocation.pnlRupees).toLocaleString('en-IN')}
+              {allocation.pnlRupees >= 0 ? '+' : '−'}₹{Math.abs(Math.round(allocation.pnlRupees)).toLocaleString('en-IN')}
               {' '}({allocation.pnlPct >= 0 ? '+' : ''}{allocation.pnlPct.toFixed(2)}%)
             </div>
           </div>

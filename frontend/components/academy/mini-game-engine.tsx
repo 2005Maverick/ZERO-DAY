@@ -10,6 +10,7 @@ import { PlanDragDropGame } from './custom/plan-dragdrop'
 import { TrendContinuousGame } from './custom/trend-continuous'
 import { useTracer } from '@/lib/behavior/tracer'
 import { useRecommender } from '@/lib/rl/recommender'
+import { useProgress } from '@/lib/progress/use-progress'
 
 type Phase = 'intro' | 'play' | 'gameover' | 'results' | 'custom'
 
@@ -27,6 +28,7 @@ interface Props {
 export function MiniGameEngine({ game }: Props) {
   const { track } = useTracer()
   const { observe } = useRecommender()
+  const { markDrillDone } = useProgress()
   const [phase, setPhase] = useState<Phase>('intro')
 
   // Round-based state
@@ -122,6 +124,7 @@ export function MiniGameEngine({ game }: Props) {
       const passed = score >= passThresholdScore
       const grade = computeGrade(score, total * (BASE_POINTS + TIME_BONUS))
       track('game_completed', 0, { gameSlug: game.slug, finalScore: score, passed, grade })
+      if (passed) markDrillDone(game.slug)
       // Silently feed the RL recommender (no UI yet, but bandit accumulates history)
       observe(
         { kind: 'GAME', slug: game.slug as never, difficulty: 'med' },
@@ -154,6 +157,7 @@ export function MiniGameEngine({ game }: Props) {
   function handleCustomDone(result: CustomModeResult) {
     setCustomResult(result)
     setScore(result.score)
+    if (result.passed) markDrillDone(game.slug)
     track('game_completed', 0, {
       gameSlug: game.slug, finalScore: result.score, maxScore: result.maxScore,
       passed: result.passed, customMode: game.customMode,

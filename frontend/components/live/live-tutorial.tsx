@@ -51,10 +51,9 @@ const SLIDES: Slide[] = [
     id: 1, phase: 'SCENARIO', phaseLabel: 'Scenario · 1 of 3',
     title: 'March 9, 2020 — Black Monday',
     targetId: null, pos: 'center', wide: true,
-    body: 'COVID-19 is spreading globally. Overnight, Saudi Arabia and Russia failed to agree on oil production cuts — Brent crashed 30%. Indian markets are about to open. History says NIFTY will fall ~8% today. The question is: what will you do?',
+    body: 'COVID-19 is spreading globally. Overnight, Saudi Arabia and Russia failed to agree on oil production cuts — Brent crashed 30%. Indian markets are about to open, and you do not know how the day ends. The question is: what will you do?',
     bullets: [
-      'This is a simulation of a real market day — prices and news are historically accurate',
-      'Circuit breakers will halt trading when NIFTY falls −5% and −10%',
+      'This recreates a real market day — the setting and headlines are based on 9 March 2020, but the prices are a synthetic reconstruction (labelled on the scenario card)',
       'You have ₹1,00,000 and 6 stocks to trade across one session',
       'Every trade must have a written thesis — that log becomes your debrief',
     ],
@@ -64,7 +63,7 @@ const SLIDES: Slide[] = [
     id: 2, phase: 'SCENARIO', phaseLabel: 'Scenario · 2 of 3',
     title: 'Your Starting Position',
     targetId: null, pos: 'center', wide: true,
-    body: 'Market opens at 9:15 IST and closes at 15:30 IST — 375 minutes of live trading. You will watch news drop in real time, see circuit breakers fire, and decide whether to buy, hold, or sell under pressure.',
+    body: 'Market opens at 9:15 IST and closes at 15:30 IST — 375 minutes of live trading. You will watch news drop in real time and decide whether to buy, hold, or sell under pressure.',
     bullets: [
       'Cash: ₹1,00,000 — fully available at market open',
       'Stocks: 6 pre-screened NSE-listed companies across sectors',
@@ -179,9 +178,9 @@ const SLIDES: Slide[] = [
     id: 10, phase: 'INTERFACE', phaseLabel: 'Interface · 1 of 8',
     title: 'Status Indicator & Clock',
     targetId: 'hud-status', pos: 'below',
-    body: 'The pulsing dot is the market status indicator. Green = LIVE and ticking. Red = HALTED by circuit breaker. Grey = PAUSED. The clock shows simulated IST time — March 9, 2020.',
+    body: 'The pulsing dot is the market status indicator. Green = LIVE and ticking. Red = HALTED. Grey = PAUSED. The clock shows simulated IST time — March 9, 2020.',
     bullets: [
-      'When status shows HALTED, trading is suspended for 15 minutes (historically accurate)',
+      'When status shows HALTED, trading is suspended until the halt ends (the NSE market-wide breakers trigger at −10%, −15% and −20% of NIFTY)',
       'The session label COV-20 refers to this specific simulation scenario',
     ],
   },
@@ -284,6 +283,16 @@ const COV20_ONLY_SLIDE_IDS = new Set([3, 9])
  * as they are there; other scenarios get their own day, money, hours and indices
  * (lib/session/scenario-copy) and skip the COV-20-only demos.
  */
+const REACTIVE_NOTE = 'Reactive market: prices start from this day but are then made by simulated traders, and your own orders move them. They are not the recorded prices.'
+
+function withReactiveNote(slides: Slide[], reactive: boolean): Slide[] {
+  if (!reactive) return slides
+  return slides.map((slide, i) => i !== 0 ? slide : {
+    ...slide,
+    bullets: [REACTIVE_NOTE, ...(slide.bullets ?? []).filter(b => !/minute-by-minute path|synthetic reconstruction|historically accurate/i.test(b))],
+  })
+}
+
 function slidesFor(s: ScenarioInfo): Slide[] {
   if (usesHandBuiltIntro(s)) return SLIDES
   const overrides: Record<number, Partial<Slide>> = {
@@ -312,8 +321,9 @@ export function LiveTutorial({ open, onClose }: TutorialProps) {
   const { track } = useTracer()
   const slideEnterRef = useRef<number>(Date.now())
 
-  const { scenario } = useLiveSession()
-  const slides = useMemo(() => slidesFor(scenario), [scenario])
+  const { scenario, state } = useLiveSession()
+  const reactive = !!state.market
+  const slides = useMemo(() => withReactiveNote(slidesFor(scenario), reactive), [scenario, reactive])
   const phases = useMemo(() => slides.map(s => s.phase), [slides])
   const slide = slides[idx]
   const isLast = idx === slides.length - 1

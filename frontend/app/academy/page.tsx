@@ -208,7 +208,7 @@ function PlaylistCard({ playlist, index }: { playlist: typeof PLAYLISTS[number];
               fontSize: '8.5px', fontWeight: 800, color: '#606060',
               letterSpacing: '0.22em', textTransform: 'uppercase',
               marginBottom: '2px',
-            }}><Play size={9} style={{ display: 'inline', marginRight: '4px' }}/>{playlist.videoCount} Videos</div>
+            }}><Play size={9} style={{ display: 'inline', marginRight: '4px' }}/>YouTube playlist</div>
             <div style={{
               fontFamily: 'var(--font-inter), sans-serif',
               fontSize: '11px', fontWeight: 700, color: `#${accent}`,
