@@ -10,6 +10,7 @@ import { SCENARIOS } from '@/lib/engine/scenarios'
 import { useUser } from '@/lib/contexts/user-context'
 
 import { LedgerHud } from '@/components/ledger/ledger-hud'
+import { GlobalNav } from '@/components/layout/global-nav'
 import { VolumeStrip } from '@/components/ledger/volume-strip'
 import { BookmarkShelf } from '@/components/ledger/bookmark-shelf'
 import { InsideCover } from '@/components/ledger/inside-cover'
@@ -136,6 +137,9 @@ function LedgerInner() {
         radial-gradient(ellipse at 75% 85%, rgba(60,30,15,0.4) 0%, transparent 55%)
       `,
     }}>
+      {/* The app's main menu: the Ledger had no way to reach any other page (fixed 2026-12-06). */}
+      <GlobalNav />
+
       {/* HUD (now includes the nav strip in its second row) */}
       <LedgerHud totalCases={LEDGER_CASES.length} currentCase={currentCaseNumber} />
 
