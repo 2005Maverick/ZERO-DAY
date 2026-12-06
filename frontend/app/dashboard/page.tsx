@@ -175,7 +175,7 @@ export default function DashboardPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0 32px', marginTop: 10 }}>
           {[
             ['/scenarios', 'Play a historic day', 2], ['/academy', 'The Academy', 3], ['/ledger', 'The Ledger', 4],
-            ['/play/portfolio/covid-crash-day-zero', 'Portfolio mode', 5], ['/leaderboard', 'The Board', 6], ['/profile', 'Your record', 7],
+            ['/play/portfolio/covid-crash-day-zero', 'Portfolio mode', 5], ['/leaderboard', 'The Board', 6], ['/profile', 'Your record', 7], ['/lab', 'The Agent Lab', 8],
           ].map(([href, title, page]) => (
             <Link key={href as string} href={href as string} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '10px 0', color: INK_SOFT, textDecoration: 'none', fontFamily: F.serif, fontSize: 17, borderBottom: `1px dotted ${INK_FAINT}55` }}>
               <span>{title}</span><span style={{ ...small }}>p.{page}</span>
