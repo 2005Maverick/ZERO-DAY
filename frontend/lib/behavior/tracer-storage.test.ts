@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { readTrace, saveTraceFor } from './tracer'
+import { readTrace, saveTraceFor, recordTrace } from './tracer'
 
 // The debrief's trace storage (2026-12-05 fix): per-day copies, no cross-day leakage.
 const store = new Map<string, string>()
@@ -33,5 +33,14 @@ describe('debrief trace storage', () => {
     store.set('zdm-trace', JSON.stringify({ sessionId: 'e', startedAt: 0, events: [] }))
     saveTraceFor('ELEC-24')
     expect(store.has('zdm-trace:ELEC-24')).toBe(false)
+  })
+  it('the per-day copy includes session_end even when it was taken a moment before the end was recorded', () => {
+    const ev = (kind: string, data?: object) => ({ t: 0, simMinute: 0, kind, ...(data ? { data } : {}) })
+    const before = [ev('session_start', { scenarioId: 'COV-20' }), ev('order_filled')]
+    recordTrace({ sessionId: 's', startedAt: 0, events: before as never })
+    saveTraceFor('COV-20')                                   // ProgressRecorder ran first (the race)
+    recordTrace({ sessionId: 's', startedAt: 0, events: [...before, ev('session_end', { finalEquity: 99845 })] as never })
+    const end = readTrace('COV-20')?.events.find(e => e.kind === 'session_end')
+    expect(end?.data?.finalEquity).toBe(99845)
   })
 })
