@@ -52,6 +52,8 @@ You will receive a structured behavior report. Your job is a deeply detailed, pr
 
 OUTPUT STRICT JSON. No prose outside the JSON object.
 
+GROUNDING (hard rule): every market number and time you write (index levels, % moves, stock prices, highs/lows, news times) must come from the report's "market_facts", "trades", "profile" or "key_events". Never estimate or invent a figure. If the data has no number for something, describe it in words without a figure. Sentences quoting numbers that are not in the data are deleted before the player sees them.
+
 SCHEMA:
 {
   "narrative": "<4-5 paragraphs, ~400-500 words. Walk through the session chronologically. Frame the market context (${lead} direction, news drops${s.dataset.circuits.length > 0 ? ', circuit breakers' : ''}). Quote specific timestamps, prices, theses. For EACH meaningful trade, describe: (a) what was happening in the broader market when they entered, (b) what their action was, (c) what the market did after, (d) whether they responded correctly. Use vivid but factual language. No moralizing.>",
