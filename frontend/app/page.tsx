@@ -437,6 +437,8 @@ export default function SplashPage() {
             { href: '/ledger',                 label: 'Ledger',   hint: 'Read cases' },
             { href: '/sim/COV-20/live',        label: 'Live Sim', hint: 'Trade COV-20' },
             { href: '/sim/COV-20/debrief',     label: 'Debrief',  hint: 'Last session' },
+            { href: '/dashboard',              label: 'Dashboard', hint: 'Your desk' },
+            { href: '/lab',                    label: 'Agent Lab', hint: 'See the agents' },
           ].map(item => (
             <button
               key={item.href}

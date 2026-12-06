@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useProgress } from '@/lib/progress/use-progress'
 import { useEffect, useState } from 'react'
 import { useUser } from '@/lib/contexts/user-context'
@@ -33,7 +34,8 @@ export function LedgerHud({ totalCases, currentCase }: LedgerHudProps) {
 
   return (
     <header style={{
-      position: 'sticky',
+      // Scrolls with the page: the app's main menu (GlobalNav) above it is the sticky bar now.
+      position: 'relative',
       top: 0,
       zIndex: 30,
       padding: '14px 28px',
@@ -54,7 +56,8 @@ export function LedgerHud({ totalCases, currentCase }: LedgerHudProps) {
 
       {/* LEFT — brand monogram + masthead */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-        <div style={{
+        <Link href="/dashboard" title="Back to your dashboard" aria-label="Back to your dashboard" style={{
+          textDecoration: 'none', display: 'block',
           position: 'relative',
           padding: '7px 12px',
           border: '1.5px solid #DC2626',
@@ -69,7 +72,7 @@ export function LedgerHud({ totalCases, currentCase }: LedgerHudProps) {
           ZDM
           <span style={{ position: 'absolute', top: '-3px', left: '-3px', width: '6px', height: '6px', background: '#DC2626' }} />
           <span style={{ position: 'absolute', bottom: '-3px', right: '-3px', width: '6px', height: '6px', background: '#DC2626' }} />
-        </div>
+        </Link>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <span style={{
             fontFamily: 'var(--font-geist-sans), sans-serif',
