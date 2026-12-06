@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { BookOpen, Library, Activity, BarChart3, Home, TrendingUp, LayoutDashboard, Trophy, User, Settings } from 'lucide-react'
+import { BookOpen, Library, Activity, BarChart3, Home, TrendingUp, LayoutDashboard, Trophy, User, Settings, FlaskConical } from 'lucide-react'
 import { useProgress } from '@/lib/progress/use-progress'
 
 interface NavItem {
@@ -21,6 +21,7 @@ const NAV: NavItem[] = [
   { label: 'Debrief',  href: '/sim/COV-20/debrief',     icon: BarChart3, match: p => p.includes('/debrief') },
   { label: 'Progress', href: '/progress',               icon: TrendingUp, match: p => p.startsWith('/progress') },
   { label: 'Leaderboard', href: '/leaderboard',         icon: Trophy,    match: p => p.startsWith('/leaderboard') },
+  { label: 'Agent Lab', href: '/lab',                  icon: FlaskConical, match: p => p.startsWith('/lab') },
 ]
 
 interface Props {

@@ -141,25 +141,43 @@ function supported(n: number, allowed: number[]): boolean {
   return allowed.some(a => Math.abs(a - n) <= tol)
 }
 
+/** True when every number and clock time in the sentence is in the data. */
+function sentenceSupported(s: string, allowed: Allowed): boolean {
+  const times = [...s.matchAll(TIME)].map(m => m[0])
+  if (times.some(t => !allowed.times.has(t))) return false
+  const plain = s.replace(TIME, ' ')
+  const scope = scopeFor(s, allowed)
+  const pcts = [...plain.matchAll(PCT)].map(m => toNum(m[1]))
+  if (!pcts.every(n => supported(n, scope.percents))) return false
+  const nums = [...plain.replace(PCT, ' ').matchAll(NUM)].map(m => toNum(m[0]))
+  return nums.every(n => supported(n, scope.numbers))
+}
+
+export interface CheckedSentence { text: string; supported: boolean; hasFigures: boolean }
+
+/** Every sentence of the text, each marked supported or not (a paragraph break is an entry with text "\n"). */
+export function checkSentences(text: string, allowed: Allowed): CheckedSentence[] {
+  const out: CheckedSentence[] = []
+  text.split(/\n+/).forEach((par, i) => {
+    if (i > 0 && out.length) out.push({ text: '\n', supported: true, hasFigures: false })
+    for (const s of par.split(/(?<=[.!?])\s+/)) {
+      if (!s.trim()) continue
+      const hasFigures = /\d/.test(s)
+      out.push({ text: s.trim(), supported: sentenceSupported(s, allowed), hasFigures })
+    }
+  })
+  return out
+}
+
 /** Returns the text without sentences whose numbers/times are not in the payload, and what was dropped. */
 export function groundText(text: string, allowed: Allowed): { text: string; dropped: string[] } {
   if (!text) return { text, dropped: [] }
   const dropped: string[] = []
-  const keepSentence = (s: string) => {
-    const times = [...s.matchAll(TIME)].map(m => m[0])
-    if (times.some(t => !allowed.times.has(t))) return false
-    const plain = s.replace(TIME, ' ')
-    const scope = scopeFor(s, allowed)
-    const pcts = [...plain.matchAll(PCT)].map(m => toNum(m[1]))
-    if (!pcts.every(n => supported(n, scope.percents))) return false
-    const nums = [...plain.replace(PCT, ' ').matchAll(NUM)].map(m => toNum(m[0]))
-    return nums.every(n => supported(n, scope.numbers))
-  }
   const out = text.split(/\n/).map(par => {
     // Split after . ! ? followed by a space, so decimals ("1136.49") stay whole.
     const sentences = par.split(/(?<=[.!?])\s+/)
     return sentences.filter(s => {
-      const ok = keepSentence(s)
+      const ok = sentenceSupported(s, allowed)
       if (!ok && s.trim()) dropped.push(s.trim())
       return ok
     }).join(' ').trim()
