@@ -5,6 +5,7 @@ import { resolveScenario, marketTime, buildDebriefSystemPrompt } from '@/lib/ai/
 import { formatMoney, signedMoney } from '@/lib/engine/markets'
 import type { ScenarioInfo } from '@/lib/engine/scenarios'
 import { completeText, parseJsonLoose, type OrusModelDeps } from './groq-v1'
+import { marketFacts, allowedFrom, groundText } from './market-facts'
 
 // ============================================================================
 // The debrief specialist (ADR-017): moved verbatim from app/api/debrief/route.ts
@@ -59,6 +60,7 @@ export async function runDebrief(body: DebriefRequest, deps: OrusModelDeps): Pro
       realizedPnL: Math.round(t.realizedPnL),
     })),
     detected_mistakes_grouped: groupedMistakes,
+    market_facts: marketFacts(scenario.dataset, scenario.market, body.profile.trades.map(t => t.filledAtMin), body.profile.trades.map(t => t.symbol)),
     key_events: trimmedEvents.map(e => ({
       simMinute: e.simMinute,
       timeStr: minToMarketTime(e.simMinute),
@@ -69,12 +71,13 @@ export async function runDebrief(body: DebriefRequest, deps: OrusModelDeps): Pro
 
   const userPrompt = `Behavior report for this session:\n\n${JSON.stringify(compactPayload, null, 2)}\n\nReturn ONLY the JSON object matching the schema.`
 
+  const systemPrompt = buildDebriefSystemPrompt(scenario)
   let raw: string
   try {
     raw = await completeText(deps, {
       ...V1_DEBRIEF_PARAMS,   // P7: was llama-3.3-70b-versatile (not on the key)
       messages: [
-        { role: 'system', content: buildDebriefSystemPrompt(scenario) },
+        { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
       response_format: { type: 'json_object' },
@@ -90,7 +93,22 @@ export async function runDebrief(body: DebriefRequest, deps: OrusModelDeps): Pro
     console.warn('[orus/debrief] model answer was not JSON, rules-based fallback')
     return json({ ...richFallback(body, scenario), fallback: true })
   }
-  return json(validateResponse(parsed, body.mistakes))
+  return json(groundResponse(validateResponse(parsed, body.mistakes), allowedFrom([compactPayload, systemPrompt, scenario.dateLabel, scenario.title])))
+}
+
+/** Removes sentences that quote numbers or times the model was not given (see market-facts.ts). */
+function groundResponse(r: DebriefResponse, allowed: ReturnType<typeof allowedFrom>): DebriefResponse {
+  const dropped: string[] = []
+  const g = (text: string) => { const out = groundText(text, allowed); dropped.push(...out.dropped); return out.text }
+  const grounded: DebriefResponse = {
+    ...r,
+    narrative: g(r.narrative),
+    marketTiming: g(r.marketTiming),
+    criticalMoments: r.criticalMoments.map(m => ({ ...m, description: g(m.description) })),
+    tradeBreakdown: r.tradeBreakdown.map(t => ({ ...t, summary: g(t.summary) })),
+  }
+  if (dropped.length) console.warn(`[orus/debrief] dropped ${dropped.length} unsupported sentence(s):`, dropped.slice(0, 5))
+  return grounded
 }
 
 // ── helpers ──────────────────────────────────────────────────
