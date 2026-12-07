@@ -136,7 +136,8 @@ export default function PlaylistDetailPage({ params }: { params: Promise<{ slug:
             boxShadow: `0 12px 40px rgba(0,0,0,0.6), 0 0 60px rgba(${rgb(accent)}, 0.10)`,
           }}>
             <iframe
-              src={`https://www.youtube.com/embed/videoseries?list=${playlist.ytPlaylistId}&color=white`}
+              src={`https://www.youtube.com/embed/videoseries?list=${playlist.ytPlaylistId}&color=white&rel=0`}
+              referrerPolicy="strict-origin-when-cross-origin"
               title={`${playlist.title} playlist`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
