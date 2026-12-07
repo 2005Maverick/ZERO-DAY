@@ -1,1 +1,4 @@
 *.mp4 filter=lfs diff=lfs merge=lfs -text
+# Videos the app serves must be real files in git: Vercel does not fetch LFS objects,
+# so LFS pointers (131 bytes) were deployed and no video played (fixed 2026-12-07).
+frontend/public/videos/*.mp4 -filter -diff -merge binary
