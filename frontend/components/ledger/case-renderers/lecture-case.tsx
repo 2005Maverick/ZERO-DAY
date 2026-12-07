@@ -186,14 +186,16 @@ export function LectureCaseRenderer({ ledgerCase, onComplete }: Props) {
         }}>
           {ledgerCase.videoId ? (
             <iframe
-              src={`https://www.youtube.com/embed/${ledgerCase.videoId}`}
+              src={`https://www.youtube.com/embed/${ledgerCase.videoId}?rel=0`}
+              referrerPolicy="strict-origin-when-cross-origin"
               style={{ width: '100%', height: '100%', border: 'none' }}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
           ) : link ? (
             <iframe
-              src={`https://www.youtube.com/embed/videoseries?list=${link.ytPlaylistId}`}
+              src={`https://www.youtube.com/embed/videoseries?list=${link.ytPlaylistId}&rel=0`}
+              referrerPolicy="strict-origin-when-cross-origin"
               style={{ width: '100%', height: '100%', border: 'none' }}
               title={`${link.playlistTitle} playlist`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
